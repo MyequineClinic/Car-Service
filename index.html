@@ -1,0 +1,919 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light}body{margin:0;font:14px system-ui}[hidden]{display:none!important}</style></head><body><title>Car Service</title>
+<meta name="claude:search" content="Car Service is an interactive demo of a ride-hailing system for cities across Bangladesh, like Uber or Pathao. It has a rider app, a driver app with registration checks, and an admin panel with trip history search, live route alerts, complaints, pricing and commission settings, and security controls. Fares are in taka.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: top bar with Rider / Admin tabs; Rider = phone-style column (map over bottom sheet); Admin = settings grid. */
+:root{
+  --bg:#e9edf5;--surface:#fff;--surface-2:#f1f4f9;--fg:#11182c;--muted:#58637f;--line:#dce2ee;
+  --accent:#0b7a4b;--accent-fg:#fff;--accent-soft:#dff3e8;--dest:#e8432e;--star:#f2a20c;--star-off:#cdd4e4;
+  --warn:#b45309;--warn-soft:#fdf0d9;--bad:#c0291b;--shadow:rgba(16,28,68,.32);
+  --t-ok:#2fb36b;--t-mid:#f2a20c;--t-bad:#e0432e;
+  --map-land:#e4e9f1;--map-water:#b3d2ec;--map-road:#fff;--map-edge:#c3cbdb;--map-label:#4f5b7a;--car:#7b87a5;--done:#9aa5c1;
+  --font-display:'Bricolage Grotesque','Avenir Next','Segoe UI',system-ui,sans-serif;
+  --font-body:'DM Sans','Segoe UI',system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#090d18;--surface:#141a2b;--surface-2:#1b2338;--fg:#eef1fb;--muted:#9aa5c3;--line:#29324d;
+  --accent:#3ecf8e;--accent-fg:#06281a;--accent-soft:#12372b;--dest:#ff7a5a;--star:#ffbf47;--star-off:#38425f;
+  --warn:#f5b04c;--warn-soft:#3a2d12;--bad:#ff7d6e;--shadow:rgba(0,0,0,.6);
+  --map-land:#111726;--map-water:#133049;--map-road:#2a3550;--map-edge:#0c111f;--map-label:#9aa6c6;--car:#5b6888;--done:#59658a;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#090d18;--surface:#141a2b;--surface-2:#1b2338;--fg:#eef1fb;--muted:#9aa5c3;--line:#29324d;
+  --accent:#3ecf8e;--accent-fg:#06281a;--accent-soft:#12372b;--dest:#ff7a5a;--star:#ffbf47;--star-off:#38425f;
+  --warn:#f5b04c;--warn-soft:#3a2d12;--bad:#ff7d6e;--shadow:rgba(0,0,0,.6);
+  --map-land:#111726;--map-water:#133049;--map-road:#2a3550;--map-edge:#0c111f;--map-label:#9aa6c6;--car:#5b6888;--done:#59658a;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 15px/1.45 var(--font-body);-webkit-font-smoothing:antialiased;
+  padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+button,input,select{font-family:inherit;font-size:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance}
+h2{font-size:21px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+h3{font-size:16px;font-weight:700}
+.sub{color:var(--muted);margin:3px 0 0;font-size:14px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;justify-content:space-between;max-width:1100px;width:100%;margin:0 auto}
+.brand{font:800 24px var(--font-display);letter-spacing:-.03em}
+.brand small{font:500 12px var(--font-body);color:var(--muted);letter-spacing:0;margin-left:6px}
+.tabs{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+.tabs button{border:0;background:none;padding:7px 18px;border-radius:999px;font-weight:700;color:var(--muted);cursor:pointer;min-height:36px}
+.tabs button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.clock{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.clock select{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px 8px;min-height:36px}
+.tchip{display:inline-flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-weight:700;font-size:13px;color:var(--fg)}
+.tchip i{width:9px;height:9px;border-radius:50%;background:var(--t-ok)}
+.tchip.mid i{background:var(--t-mid)}.tchip.bad i{background:var(--t-bad)}
+main{flex:1 1 auto;min-height:0;width:100%;max-width:1100px;margin:0 auto}
+.stage{height:100%;min-height:600px;display:flex;justify-content:center}
+.app{position:relative;width:100%;max-width:430px;height:100%;max-height:880px;min-height:600px;background:var(--surface);border:1px solid var(--line);border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 22px 50px -24px var(--shadow)}
+.map-wrap{position:relative;flex:1 1 0;min-height:170px;background:var(--map-land)}
+#map{display:block;width:100%;height:100%;touch-action:manipulation}
+.map-hint{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:7px 14px;border-radius:999px;font-weight:600;font-size:13px;z-index:4;white-space:nowrap}
+.legend{position:absolute;left:10px;top:10px;z-index:3;background:var(--surface);border-radius:10px;padding:5px 9px;font-size:11px;color:var(--muted);display:flex;gap:8px;align-items:center;box-shadow:0 2px 8px -4px var(--shadow)}
+.legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:3px}
+.speed{position:absolute;right:10px;top:10px;z-index:3;border:0;background:var(--surface);min-height:32px;padding:0 12px;border-radius:999px;font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 2px 8px -4px var(--shadow)}
+.sheet{position:relative;z-index:2;margin-top:-18px;background:var(--surface);border-radius:20px 20px 0 0;padding:16px 16px 16px;max-height:66%;overflow-y:auto;flex:0 0 auto;box-shadow:0 -10px 26px -14px var(--shadow)}
+.svc{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 12px;padding:2px 16px 4px;scrollbar-width:none}
+.svc button{flex:none;scroll-snap-align:start;border:1.5px solid var(--line);background:var(--surface);border-radius:14px;padding:8px 13px;min-height:44px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+.svc button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.fld{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:14px;background:var(--surface-2);margin-bottom:8px;min-height:50px}
+.fld .d{flex:none;width:11px;height:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.fld .d.dest{background:var(--dest);border-radius:2px;box-shadow:0 0 0 4px rgba(232,67,46,.16)}
+.fld .tx{flex:1;min-width:0}.fld small{display:block;color:var(--muted);font-size:12px}
+.fld b{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fld input{width:100%;border:0;background:none;outline:none;font-weight:600}
+.link{border:0;background:none;color:var(--accent);font-weight:700;font-size:13px;cursor:pointer;padding:8px 4px;min-height:40px;white-space:nowrap}
+.plist{display:flex;flex-direction:column;max-height:190px;overflow-y:auto;margin:2px -6px 10px}
+.place{display:flex;align-items:center;gap:11px;width:100%;padding:8px 6px;border:0;background:none;text-align:left;border-radius:12px;cursor:pointer}
+.place:hover{background:var(--surface-2)}
+.place .ic{flex:none;width:34px;height:34px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;color:var(--dest)}
+.place .tx{flex:1;min-width:0}.place b,.place small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.place b{font-weight:600}.place small{color:var(--muted);font-size:13px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border:0;border-radius:14px;font-weight:700;font-size:16px;cursor:pointer;padding:0 16px}
+.btn-primary{background:var(--accent);color:var(--accent-fg)}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed}
+.btn-ghost{background:var(--surface-2);min-height:44px;font-size:14px;font-weight:600}
+.btn-danger{background:var(--bad);color:#fff}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.actions.two{grid-template-columns:1fr 1fr}
+.row-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.icon-btn{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:var(--surface-2);display:grid;place-items:center;cursor:pointer}
+.veh{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);text-align:left;cursor:pointer;margin-bottom:8px}
+.veh[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.veh .tx{flex:1;min-width:0}.veh b,.veh small{display:block}.veh small{color:var(--muted);font-size:13px}
+.veh .price{flex:none;font-weight:800;font-size:17px;font-variant-numeric:tabular-nums}
+.opts{display:grid;gap:10px;margin:12px 0}
+.opt label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.opt input,.opt select{width:100%;min-height:44px;background:var(--surface-2);border:1.5px solid var(--line);border-radius:12px;padding:0 12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface);font-weight:600;font-size:14px;cursor:pointer;font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);font-size:20px;cursor:pointer}
+.step b{min-width:24px;text-align:center;font-size:17px}
+.note{font-size:13px;color:var(--muted);margin:8px 0 0}
+.warn{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+.center{text-align:center}
+.radar{position:relative;width:88px;height:88px;margin:2px auto 14px;display:grid;place-items:center}
+.radar span{position:absolute;inset:0;border-radius:50%;border:2px solid var(--accent);opacity:0;animation:ping 2s ease-out infinite}
+.radar span:nth-child(2){animation-delay:1s}
+.radar i{width:54px;height:54px;border-radius:50%;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-style:normal;font-size:24px}
+@keyframes ping{0%{transform:scale(.55);opacity:.7}100%{transform:scale(1.2);opacity:0}}
+.eta-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.eta{font:800 32px/1 var(--font-display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pin{flex:none;background:var(--surface-2);border-radius:12px;padding:7px 12px;text-align:center;font-size:12px;color:var(--muted)}
+.pin b{display:block;font:800 19px var(--font-display);letter-spacing:.16em;color:var(--fg);margin-right:-.16em}
+.bar{height:6px;border-radius:99px;background:var(--surface-2);overflow:hidden;margin:12px 0}.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.driver{display:flex;align-items:center;gap:12px;padding:11px;border:1px solid var(--line);border-radius:14px}
+.avatar{flex:none;width:44px;height:44px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font:800 15px var(--font-display);display:grid;place-items:center}
+.d-info{flex:1;min-width:0;font-size:13px;color:var(--muted)}.d-info b{display:block;color:var(--fg);font-size:15px}
+.plate{flex:none;font:700 11px ui-monospace,Menlo,Consolas,monospace;border:2px solid var(--fg);border-radius:6px;padding:3px 6px;text-align:center;line-height:1.2}
+.stars{display:flex;gap:2px;justify-content:center;margin:10px 0 2px}
+.star{width:42px;height:42px;border:0;background:none;cursor:pointer;color:var(--star-off);padding:0;display:grid;place-items:center;font-size:32px;line-height:1}
+.star.on{color:var(--star)}
+.fare{margin:12px 0;display:grid;gap:5px;font-size:14px}.fare div{display:flex;justify-content:space-between;gap:12px}
+.fare dt{color:var(--muted)}.fare dd{margin:0;font-variant-numeric:tabular-nums}
+.fare .total{border-top:1px solid var(--line);padding-top:8px;font-weight:700;font-size:17px}.fare .total dt{color:var(--fg)}
+.toast{position:absolute;left:50%;top:52px;transform:translate(-50%,-8px);background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:999px;font-weight:600;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:6;max-width:92%;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.admin{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;align-items:start;padding-bottom:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.card h3{margin-bottom:4px}.card .sub{margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.num{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.num input{min-height:42px;background:var(--surface-2);border:1.5px solid var(--line);border-radius:10px;padding:0 10px;font-size:15px;color:var(--fg);font-variant-numeric:tabular-nums;width:100%;min-width:0}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:430px}
+th,td{padding:6px 5px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td input{width:70px;min-height:34px;background:var(--surface-2);border:1.5px solid var(--line);border-radius:8px;padding:0 6px;color:var(--fg)}
+tr.grp td{font-weight:800;padding-top:12px;color:var(--accent);border-bottom:0}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+.kpi{background:var(--surface-2);border-radius:12px;padding:10px}.kpi small{color:var(--muted);display:block;font-size:12px}.kpi b{font:800 20px var(--font-display);font-variant-numeric:tabular-nums}
+.plat{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}.plat span{border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-weight:700;font-size:13px;background:var(--surface-2)}
+.logt{display:grid;gap:6px;font-size:13px;margin-top:8px}.logt div{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.map-road{fill:none;stroke:var(--map-road);stroke-linecap:round}.map-edge{fill:none;stroke:var(--map-edge);stroke-linecap:round}
+.tr{fill:none;stroke-linecap:round;opacity:.9}
+.plabel{font:600 8px var(--font-body);fill:var(--map-label);paint-order:stroke;stroke:var(--map-land);stroke-width:2.6px;stroke-linejoin:round;pointer-events:none}
+.r-case{fill:none;stroke:var(--surface);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.r-line{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.r-done{fill:none;stroke:var(--done);stroke-width:5.5;stroke-linecap:round;stroke-linejoin:round}
+.r-app{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round;stroke-dasharray:.1 8}
+.halo{fill:var(--accent);transform-box:fill-box;transform-origin:center;animation:ping 2s ease-out infinite}
+.off{visibility:hidden}
+.car-body{fill:var(--car);stroke:var(--surface);stroke-width:1.5}.car-glass{fill:var(--surface);opacity:.85}.driver-car .car-body{fill:var(--fg)}
+@media (prefers-reduced-motion:reduce){.radar span,.halo{animation:none}.toast{transition:none}}
+</style>
+
+<header class="top">
+  <div class="brand">Car Service<small>Bangladesh demo</small></div>
+  <nav class="tabs" aria-label="Demo view"><button type="button" id="tabR" aria-pressed="true">Rider app</button><button type="button" id="tabD" aria-pressed="false">Driver app</button><button type="button" id="tabA" aria-pressed="false">Admin panel</button></nav>
+  <div class="clock"><span class="tchip" id="tchip"><i></i><span id="tlabel">Traffic</span></span><label for="citySel">City</label><select id="citySel"></select><label for="hourSel">Time</label><select id="hourSel"></select></div>
+</header>
+<main id="view"></main>
+<div class="toast" id="toast" role="status" aria-live="polite" style="position:fixed;top:64px"></div>
+<style>
+.subtabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px;scrollbar-width:none}
+.subtabs button{flex:none;border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:0 14px;min-height:38px;font-weight:700;font-size:13px;cursor:pointer}
+.subtabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.badge{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;background:var(--surface-2);color:var(--muted)}
+.badge.ok{background:var(--accent-soft);color:var(--accent)}.badge.bad{background:var(--warn-soft);color:var(--bad)}.badge.warn{background:var(--warn-soft);color:var(--warn)}
+.alert{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px;background:var(--warn-soft);color:var(--warn)}
+.alert.bad{color:var(--bad)}.alert b{display:block}
+.list{display:grid;gap:8px}.item{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--surface);min-width:0}
+.item .h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.item small{color:var(--muted)}
+.item .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.sbtn{border:0;border-radius:10px;min-height:38px;padding:0 14px;font-weight:700;font-size:13px;cursor:pointer;background:var(--surface-2)}
+.sbtn.pri{background:var(--accent);color:var(--accent-fg)}.sbtn.bad{background:var(--bad);color:#fff}
+.srch{display:flex;gap:8px;margin-bottom:10px}.srch input{flex:1;min-width:0;min-height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--surface-2)}
+.lock{text-align:center;padding:26px 10px}.lock h3{margin-bottom:6px}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:14px;padding:3px 0}.chk b{flex:none;width:20px}
+.page{max-width:1100px;margin:0 auto;width:100%}
+.minimap{height:220px;border-radius:14px;overflow:hidden;border:1px solid var(--line);position:relative;background:var(--map-land);margin:8px 0}
+.minimap svg{width:100%;height:100%;display:block}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;align-items:start}
+.formg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.formg .opt.full{grid-column:1/-1}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+</style>
+<script>
+(()=>{'use strict';
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tk=n=>'Tk '+Math.round(n).toLocaleString('en-US');
+const NS='http://www.w3.org/2000/svg';
+const mk=(t,a,p)=>{const n=document.createElementNS(NS,t);for(const k in(a||{}))n.setAttribute(k,a[k]);if(p)p.appendChild(n);return n};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const U=30, SIMX=12; /* 30 map units = 1 km; 1 real second = 12 simulated seconds */
+let toastT=0;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2400)}
+function store(k,v){try{if(v===undefined){const r=localStorage.getItem(k);return r?JSON.parse(r):null}localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+
+/* ---------- Cities (approximate demo locations; tags a=area h=hospital t=tourist x=transport) ---------- */
+const CITIES={
+ dhaka:{n:'Dhaka',mult:1,traf:1,me:[23.7968,90.409],p:'Uttara|23.8759|90.3795|a;Hazrat Shahjalal Airport|23.8433|90.3978|x;Bashundhara R/A|23.8193|90.4526|a;Evercare Hospital|23.8118|90.4318|h;United Hospital|23.8047|90.4153|h;Banani|23.7937|90.4043|a;Gulshan 2|23.7925|90.417|a;Mirpur 10|23.8069|90.3687|a;Farmgate|23.7561|90.389|a;Parliament House|23.7625|90.3788|t;Dhanmondi 27|23.7508|90.3753|a;Mohammadpur|23.7587|90.3598|a;Dhaka Medical College Hospital|23.7259|90.3977|h;Motijheel|23.733|90.4172|a;Kamalapur Station|23.7305|90.426|x;Lalbagh Fort|23.7188|90.3877|t;Ahsan Manzil|23.7085|90.406|t;Jatrabari|23.7105|90.4344|a'},
+ ctg:{n:'Chattogram',mult:.92,traf:.8,p:'Agrabad|22.325|91.811|a;GEC Circle|22.359|91.8215|a;Chattogram Railway Station|22.3316|91.8431|x;Chattogram Medical College Hospital|22.3575|91.8303|h;Shah Amanat Airport|22.2496|91.8133|x;Patenga Sea Beach|22.2353|91.7926|t;Foy\'s Lake|22.367|91.796|t;Kotwali|22.337|91.834|a;Halishahar|22.3217|91.777|a'},
+ khulna:{n:'Khulna',mult:.85,traf:.55,p:'Shibbari Circle|22.819|89.544|a;Sonadanga|22.8|89.54|a;Khulna Railway Station|22.815|89.556|x;Khulna Medical College Hospital|22.8105|89.5397|h;Daulatpur|22.86|89.523|a;Rupsha|22.797|89.566|a;Boyra|22.83|89.532|a'},
+ rajshahi:{n:'Rajshahi',mult:.85,traf:.5,p:'Shaheb Bazar|24.3745|88.6042|a;Rajshahi University|24.3636|88.6277|a;Rajshahi Medical College Hospital|24.3666|88.5876|h;Rajshahi Railway Station|24.3629|88.6115|x;Padma Riverfront|24.359|88.583|t;Kajla|24.356|88.656|a'},
+ sylhet:{n:'Sylhet',mult:.9,traf:.6,p:'Zindabazar|24.8949|91.8687|a;Amberkhana|24.901|91.875|a;Osmani Airport|24.9632|91.8668|x;MAG Osmani Medical College Hospital|24.9031|91.8648|h;SUST|24.9172|91.8317|a;Shahjalal Dargah|24.9|91.87|t'},
+ barishal:{n:'Barishal',mult:.8,traf:.4,p:'Launch Ghat|22.6949|90.376|x;Sher-e-Bangla Medical College Hospital|22.7115|90.365|h;Bell\'s Park|22.704|90.371|t;Barishal Airport|22.801|90.3012|x;Kawnia|22.712|90.35|a'},
+ rangpur:{n:'Rangpur',mult:.8,traf:.4,p:'Rangpur Medical College Hospital|25.7419|89.265|h;Tajhat Palace|25.728|89.244|t;Rangpur Railway Station|25.747|89.259|x;Modern More|25.745|89.25|a;Carmichael College|25.75|89.253|a'},
+ mymensingh:{n:'Mymensingh',mult:.85,traf:.5,p:'Mymensingh Medical College Hospital|24.7567|90.4|h;Mymensingh Railway Station|24.7582|90.406|x;Ganginarpar|24.75|90.405|a;BAU Campus|24.726|90.4257|a;Shashi Lodge|24.755|90.404|t'},
+ cumilla:{n:'Cumilla',mult:.85,traf:.5,p:'Kandirpar|23.46|91.18|a;Cumilla Medical College Hospital|23.444|91.186|h;Cumilla Station|23.458|91.188|x;Mainamati|23.442|91.13|t;Rajganj|23.47|91.175|a'},
+ cox:{n:'Cox\'s Bazar',mult:1.1,traf:.6,p:'Laboni Beach|21.4272|91.979|t;Cox\'s Bazar Airport|21.4522|91.9639|x;Cox\'s Bazar Sadar Hospital|21.434|91.98|h;Kolatoli|21.429|91.981|a;Bus Terminal|21.442|91.975|x;Himchari|21.377|92.017|t;Inani Beach|21.289|92.021|t'}
+};
+/* ---------- Services and starting prices in taka (editable in Admin) ---------- */
+const SVC={
+ ride:{n:'Ride',ex:[],veh:[
+  {id:'bike',n:'Bike',d:'1 seat, quick in traffic',base:30,km:13,min:1.2,mn:50},
+  {id:'cng',n:'CNG',d:'3 seats',base:40,km:20,min:1.5,mn:70},
+  {id:'car',n:'Car',d:'4 seats, AC',base:60,km:28,min:2.5,mn:100},
+  {id:'comf',n:'Comfort',d:'Newer AC car',base:80,km:36,min:3,mn:140},
+  {id:'xl',n:'XL',d:'Microbus, 6 seats',base:100,km:42,min:3.5,mn:180}]},
+ amb:{n:'Ambulance',ex:[{id:'o2',l:'Oxygen cylinder',t:'chk',p:300},{id:'para',l:'Paramedic on board',t:'chk',p:500}],veh:[
+  {id:'abasic',n:'Basic',d:'Patient transport',base:800,km:40,min:0,mn:1500},
+  {id:'aac',n:'AC',d:'AC cabin with stretcher',base:1200,km:55,min:0,mn:2000},
+  {id:'aicu',n:'ICU',d:'Ventilator and monitor',base:3000,km:90,min:0,mn:4500}]},
+ tour:{n:'Tourism',ex:[{id:'hours',l:'Package',t:'seg',o:[4,8,12],u:' hours'}],veh:[
+  {id:'tsed',n:'Sedan',d:'4 seats with driver',hr:700,km:25},{id:'tmic',n:'Microbus',d:'8 seats with driver',hr:950,km:32},{id:'thia',n:'Hiace',d:'12 seats with driver',hr:1200,km:38}]},
+ wed:{n:'Wedding',ex:[{id:'hours',l:'Package',t:'seg',o:[3,5,8],u:' hours'}],veh:[
+  {id:'wsed',n:'Decorated sedan',d:'Flowers and ribbons included',hr:1500,km:35},{id:'wmic',n:'Decorated microbus',d:'For the family',hr:1900,km:42},{id:'wlux',n:'Luxury car',d:'Premium sedan',hr:3500,km:60}]},
+ off:{n:'Official visit',ex:[{id:'wait',l:'Waiting time',t:'seg',o:[0,1,2,4],u:' h',p:400}],veh:[
+  {id:'obus',n:'Business sedan',d:'Invoice available',base:150,km:38,min:3,mn:400},{id:'oexe',n:'Executive',d:'Premium sedan',base:250,km:55,min:4,mn:700},{id:'omic',n:'Microbus',d:'Team travel',base:200,km:48,min:3.5,mn:600}]},
+ mov:{n:'Home shifting',ex:[{id:'help',l:'Helpers',t:'step',min:0,max:6,p:700},{id:'floor',l:'Floors without lift',t:'step',min:0,max:10,p:250}],veh:[
+  {id:'mpick',n:'Pickup 1 ton',d:'Small flat',base:1500,km:60,min:0,mn:2500},{id:'mvan',n:'Covered van 3 ton',d:'2-3 rooms',base:3500,km:90,min:0,mn:5000},{id:'mtru',n:'Truck 5 ton',d:'Full house',base:5500,km:120,min:0,mn:7500}]}
+};
+const SET={riderPct:5,driverPct:15,cancelFee:50,graceMin:2,schedPct:10,penalty:30,stopMin:2,devM:150};
+(function load(){const s=store('cs_cfg_v2');if(!s)return;Object.assign(SET,s.set||{});
+ for(const k in(s.mult||{}))if(CITIES[k])CITIES[k].mult=s.mult[k];
+ for(const sv in(s.veh||{}))SVC[sv]&&SVC[sv].veh.forEach(v=>Object.assign(v,s.veh[sv][v.id]||{}))})();
+function saveCfg(){const veh={};for(const k in SVC){veh[k]={};SVC[k].veh.forEach(v=>{veh[k][v.id]={base:v.base,km:v.km,min:v.min,mn:v.mn,hr:v.hr}})}
+ const mult={};for(const k in CITIES)mult[k]=CITIES[k].mult;store('cs_cfg_v2',{set:SET,veh,mult})}
+/* ---------- Road graph, traffic, routing ---------- */
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const G={};
+function graph(id){
+  if(G[id])return G[id];
+  const c=CITIES[id], pl=c.p.split(';').map((r,i)=>{const [n,la,lo,t]=r.split('|');return{id:i,n,lat:+la,lon:+lo,t}});
+  const la0=pl.reduce((s,p)=>s+p.lat,0)/pl.length, lo0=pl.reduce((s,p)=>s+p.lon,0)/pl.length, kx=Math.cos(la0*Math.PI/180)*111*U;
+  pl.forEach(p=>{p.x=400+(p.lon-lo0)*kx;p.y=400+(la0-p.lat)*111*U});
+  const E=[],has=new Set();
+  const add=(a,b)=>{const k=a<b?a+'-'+b:b+'-'+a;if(has.has(k))return;has.add(k);E.push({a,b,len:dist(pl[a],pl[b]),s:.7+((E.length*37)%7)/12})};
+  const inT=new Set([0]);
+  while(inT.size<pl.length){let best=null;inT.forEach(i=>pl.forEach((q,j)=>{if(inT.has(j))return;const d=dist(pl[i],q);if(!best||d<best.d)best={i,j,d}}));add(best.i,best.j);inT.add(best.j)}
+  pl.forEach((p,i)=>pl.map((q,j)=>({j,d:dist(p,q)})).filter(o=>o.j!==i).sort((x,y)=>x.d-y.d).slice(0,2).forEach(o=>add(i,o.j)));
+  const adj=pl.map(()=>[]);E.forEach((e,i)=>{adj[e.a].push({to:e.b,e:i});adj[e.b].push({to:e.a,e:i})});
+  const xs=pl.map(p=>p.x),ys=pl.map(p=>p.y);
+  const g={pl,E,adj,bb:{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}};
+  const m=c.me;if(m)g.me={x:400+(m[1]-lo0)*kx,y:400+(la0-m[0])*111*U};else g.me={x:(g.bb.x0+g.bb.x1)/2+10,y:(g.bb.y0+g.bb.y1)/2+8};
+  return G[id]=g;
+}
+const HRP=[.05,.04,.03,.03,.05,.12,.3,.55,.85,.9,.7,.6,.6,.55,.55,.6,.7,.85,.95,.9,.7,.5,.3,.15];
+let HOUR=(()=>{try{return +new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hour12:false,timeZone:'Asia/Dhaka'}).format(new Date())%24}catch(e){return 9}})();
+const cong=(e,cid,h)=>Math.min(1,HRP[h==null?HOUR:h]*e.s*CITIES[cid].traf*1.2);
+const kmh=c=>38*(1-.65*c);
+const tcls=c=>c<.35?'ok':c<.65?'mid':'bad';
+const tcol=c=>`var(--t-${tcls(c)})`;
+function nearNode(g,x,y){let b=0,bd=1e9;g.pl.forEach((p,i)=>{const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;b=i}});return b}
+function mkPt(cid,x,y,label){const g=graph(cid);return{x,y,n:nearNode(g,x,y),label}}
+function placePt(cid,i){const p=graph(cid).pl[i];return{x:p.x,y:p.y,n:i,label:p.n,tag:p.t}}
+function nodePath(cid,a,b){
+  const g=graph(cid),D=g.pl.map(()=>1e9),prev=g.pl.map(()=>null),done=new Set();D[a]=0;
+  for(;;){let u=-1,bd=1e9;D.forEach((d,i)=>{if(!done.has(i)&&d<bd){bd=d;u=i}});if(u<0||u===b)break;done.add(u);
+    g.adj[u].forEach(({to,e})=>{const ed=g.E[e],w=ed.len/(kmh(cong(ed,cid))*U/1.2);if(D[u]+w<D[to]){D[to]=D[u]+w;prev[to]={u,e}}})}
+  const ns=[b];while(ns[0]!==a&&prev[ns[0]])ns.unshift(prev[ns[0]].u);return ns;
+}
+/* route from point A to point B (optionally via a node). Returns polyline, road km, minutes at current traffic */
+function route(cid,A,B,via){
+  const g=graph(cid);let ns=nodePath(cid,A.n,via==null?B.n:via);
+  if(via!=null){const r2=nodePath(cid,via,B.n);ns=ns.concat(r2.slice(1))}
+  const pts=[{x:A.x,y:A.y}];ns.forEach(i=>pts.push({x:g.pl[i].x,y:g.pl[i].y}));pts.push({x:B.x,y:B.y});
+  const c=[pts[0]];pts.forEach(p=>{const l=c[c.length-1];if(Math.hypot(p.x-l.x,p.y-l.y)>.5)c.push(p)});
+  let len=0;for(let i=1;i<c.length;i++)len+=dist(c[i-1],c[i]);
+  let hrs=0;for(let i=1;i<ns.length;i++){const e=g.E.find(e=>(e.a===ns[i-1]&&e.b===ns[i])||(e.b===ns[i-1]&&e.a===ns[i]));if(e)hrs+=e.len/U*1.2/kmh(cong(e,cid))}
+  const conn=dist(A,g.pl[A.n])+dist(B,g.pl[B.n]);hrs+=conn/U*1.2/20;
+  return{pts:c,km:len/U*1.2,min:Math.max(3,Math.round(hrs*60)),nodes:ns};
+}
+function trafficAt(cid,x,y){const g=graph(cid);let best=null,bd=1e9;
+  g.E.forEach(e=>{const a=g.pl[e.a],b=g.pl[e.b],d=segDist(x,y,a.x,a.y,b.x,b.y);if(d<bd){bd=d;best=e}});return best?cong(best,cid):0}
+function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
+class Path{
+  constructor(pts){this.pts=pts;this.cum=[0];for(let i=1;i<pts.length;i++)this.cum.push(this.cum[i-1]+dist(pts[i-1],pts[i]));this.len=this.cum[this.cum.length-1]||0.001}
+  at(s){s=Math.max(0,Math.min(this.len,s));let i=1;while(i<this.cum.length-1&&this.cum[i]<s)i++;
+    const a=this.pts[i-1],b=this.pts[i]||a,sl=(this.cum[i]-this.cum[i-1])||1,t=(s-this.cum[i-1])/sl;
+    return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,ang:Math.atan2(b.x-a.x,-(b.y-a.y))*180/Math.PI}}
+  off(x,y){let m=1e9;for(let i=1;i<this.pts.length;i++)m=Math.min(m,segDist(x,y,this.pts[i-1].x,this.pts[i-1].y,this.pts[i].x,this.pts[i].y));return m}
+  upTo(s){const o=[],a=Math.min(s,this.len);for(let i=0;i<this.pts.length&&this.cum[i]<a;i++)o.push(this.pts[i]);const p=this.at(a);o.push({x:p.x,y:p.y});return o}
+}
+const pd=pts=>pts.length?'M'+pts.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' L'):'';
+
+/* ---------- Pricing ---------- */
+function calcFare(sv,vid,ex,km,min,cid){
+  const v=SVC[sv].veh.find(x=>x.id===vid),L=[];ex=ex||{};
+  if(v.hr){const h=ex.hours||SVC[sv].ex[0].o[0];L.push([`Package ${h} hours`,v.hr*h]);const inc=15*h;if(km>inc)L.push([`Extra ${(km-inc).toFixed(1)} km`,(km-inc)*v.km])}
+  else{L.push(['Base fare',v.base]);L.push([`Distance ${km.toFixed(1)} km`,v.km*km]);if(v.min)L.push([`Time ${Math.round(min)} min`,v.min*min])}
+  SVC[sv].ex.forEach(e=>{if(!e.p)return;const q=e.t==='chk'?(ex[e.id]?1:0):(ex[e.id]||0);if(q)L.push([e.l+(e.t==='chk'?'':' x'+q),e.p*q])});
+  let sub=L.reduce((s,l)=>s+l[1],0);
+  if(v.mn&&sub<v.mn){L.push(['Minimum fare adjustment',v.mn-sub]);sub=v.mn}
+  const m=CITIES[cid].mult;if(m!==1){L.push([`${CITIES[cid].n} city rate (x${m})`,sub*(m-1)])}
+  L.forEach(l=>l[1]=Math.round(l[1]));sub=L.reduce((s,l)=>s+l[1],0);
+  const rf=Math.round(sub*SET.riderPct/100),dc=Math.round(sub*SET.driverPct/100);
+  return{lines:L,sub,riderFee:rf,total:sub+rf,driverComm:dc,driverEarn:sub-dc,platform:rf+dc};
+}
+const defEx=sv=>{const o={};SVC[sv].ex.forEach(e=>{o[e.id]=e.t==='seg'?e.o[0]:e.t==='step'?e.min:false});return o};
+
+/* ---------- Data store (sample data, in memory) ---------- */
+const DB={riders:[],drivers:[],managers:[],trips:[],complaints:[],apps:[],audit:[]};
+const NAMES=['Abdul Karim','Md. Sohel Rana','Jahangir Alam','Rafiqul Islam','Shahidul Islam','Mizanur Rahman','Kamal Hossain','Anwar Hossain','Delwar Hossain','Nazmul Haque','Billal Hossain','Alamgir Kabir'];
+const PRE={dhaka:'Dhaka Metro',ctg:'Chattogram Metro',khulna:'Khulna Metro',rajshahi:'Rajshahi Metro',sylhet:'Sylhet Metro',barishal:'Barishal Metro',rangpur:'Rangpur Metro',mymensingh:'Mymensingh',cumilla:'Cumilla',cox:'Cox\'s Bazar'};
+const CARS={ride:['Toyota Axio','Honda Grace','Toyota Premio','Suzuki Swift'],amb:['Toyota HiAce Ambulance','Mitsubishi L300 Ambulance'],tour:['Toyota Noah','Toyota Hiace'],wed:['Toyota Allion','Toyota Noah'],off:['Toyota Premio','Honda Civic'],mov:['Mitsubishi Canter','Tata 407 Pickup']};
+let seq=100;const rnd=(a)=>a[(seq++*7)%a.length];
+const digits=(n)=>{let s='';for(let i=0;i<n;i++)s+=((seq++*13+i*7)%10);return s};
+const bdPhone=()=>'01'+(3+(seq++%7))+digits(8);
+function newDriver(cid,sv,extra){
+  const d=Object.assign({id:'D'+(DB.drivers.length+1),name:rnd(NAMES),phone:bdPhone(),spouse:bdPhone(),father:bdPhone(),city:cid,svc:sv,car:rnd(CARS[sv]||CARS.ride),
+    plate:`${PRE[cid]}-${['Ga','Cha','Ba','Ha','Ka'][seq%5]} ${11+seq%7}-${1000+(seq*37)%8999}`,nid:'19'+digits(11),status:'approved',rating:(4.6+((seq%4)/10)).toFixed(2),online:true,regNo:'REG-'+digits(5),regExp:'2027-08-30'},extra||{});
+  d.licNid=d.nid;d.ownerNid=d.nid;d.licNo='DL-'+digits(7);d.pin=digits(4);DB.drivers.push(d);return d;
+}
+function pickDriver(cid,sv){
+  const l=DB.drivers.filter(d=>d.city===cid&&d.svc===sv&&d.status==='approved'&&d.online);
+  return l.length?l[seq++%l.length]:newDriver(cid,sv);
+}
+
+/* ---------- Map component (used by the rider app and the admin trip viewer) ---------- */
+let MUID=0;
+function makeCar(parent,cls){const g=mk('g',{class:cls||''},parent);
+  mk('rect',{x:-5.5,y:-10.5,width:11,height:21,rx:4,class:'car-body'},g);mk('rect',{x:-4,y:-6.5,width:8,height:4,rx:1.2,class:'car-glass'},g);mk('rect',{x:-4,y:4,width:8,height:3,rx:1,class:'car-glass'},g);return g}
+function pose(g,x,y,a){g.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(0)})`)}
+function createMap(host,opt){
+  opt=opt||{};const id=++MUID;
+  const svg=mk('svg',{role:'img','aria-label':opt.label||'City map','preserveAspectRatio':'xMidYMid slice'});host.appendChild(svg);
+  const defs=mk('defs',{},svg),pat=mk('pattern',{id:'gr'+id,width:26,height:26,patternUnits:'userSpaceOnUse'},defs);
+  mk('path',{d:'M26 0H0V26',fill:'none',stroke:'var(--map-edge)','stroke-width':.5,opacity:.4},pat);
+  const L={};['base','road','traf','lab','plan','done','act','app','mk','pins','cars'].forEach(k=>L[k]=mk('g',{},svg));
+  const planCase=mk('path',{class:'r-case'},L.plan),planLine=mk('path',{class:'r-line'},L.plan);
+  const doneP=mk('path',{class:'r-done'},L.done),actP=mk('path',{fill:'none',stroke:'var(--t-bad)','stroke-width':3.5,'stroke-dasharray':'7 5','stroke-linecap':'round','stroke-linejoin':'round'},L.act),appP=mk('path',{class:'r-app'},L.app);
+  const pick=mk('g',{class:'off'},L.pins);mk('circle',{class:'halo',r:16},pick);mk('circle',{r:7.5,fill:'var(--accent)',stroke:'var(--surface)','stroke-width':3},pick);
+  const dest=mk('g',{class:'off'},L.pins);mk('path',{d:'M0 0L-6.5-8A10 10 0 1 1 6.5-8Z',fill:'var(--dest)',stroke:'var(--surface)','stroke-width':1.5},dest);mk('circle',{cy:-15.6,r:3.6,fill:'var(--surface)'},dest);
+  const car=makeCar(L.cars,'driver-car');car.setAttribute('class','driver-car off');
+  const me={svg,city:null,cam:{x:0,y:0,w:300,h:240},tgt:null,tw:0,ed:[],amb:[],ambOn:false,car};
+  const apply=()=>svg.setAttribute('viewBox',`${me.cam.x.toFixed(1)} ${me.cam.y.toFixed(1)} ${me.cam.w.toFixed(1)} ${me.cam.h.toFixed(1)}`);
+  me.setCity=cid=>{
+    me.city=cid;const g=graph(cid);['base','road','traf','lab','mk'].forEach(k=>L[k].replaceChildren());me.ed=[];me.amb=[];
+    mk('rect',{x:-3000,y:-3000,width:7000,height:7000,fill:'var(--map-land)'},L.base);mk('rect',{x:-3000,y:-3000,width:7000,height:7000,fill:`url(#gr${id})`},L.base);
+    g.E.forEach(e=>{const a=g.pl[e.a],b=g.pl[e.b],d=`M${a.x} ${a.y}L${b.x} ${b.y}`;mk('path',{d,class:'map-edge','stroke-width':11},L.road);mk('path',{d,class:'map-road','stroke-width':8},L.road);me.ed.push(mk('path',{d,class:'tr','stroke-width':3.2},L.traf))});
+    g.pl.forEach(p=>{mk('circle',{cx:p.x,cy:p.y,r:3.4,fill:'var(--map-label)'},L.lab);const r=p.x>(g.bb.x0+g.bb.x1)/2;const t=mk('text',{x:p.x+(r?-7:7),y:p.y-5,'text-anchor':r?'end':'start',class:'plabel'},L.lab);t.textContent=p.n});
+    me.traffic();me.route(null);me.pins(null,null);me.clear();
+    if(opt.ambient){g.E.slice(0,5).forEach((e,i)=>me.amb.push({e,g:makeCar(L.cars,'amb-car'),ph:i*1.7}));me.amb.forEach(a=>a.g.querySelector('.car-body').setAttribute('style','fill:var(--car)'))}
+    me.fit([g.me],110,'instant');
+  };
+  me.traffic=()=>{if(!me.city)return;const g=graph(me.city);g.E.forEach((e,i)=>me.ed[i].setAttribute('stroke',tcol(cong(e,me.city))))};
+  me.route=p=>{const d=p?pd(p):'';planCase.setAttribute('d',d);planLine.setAttribute('d',d);planCase.style.opacity=planLine.style.opacity=p?1:0};
+  me.dim=on=>{L.plan.style.opacity=on?.3:1};
+  me.done=p=>doneP.setAttribute('d',p?pd(p):'');me.actual=p=>actP.setAttribute('d',p&&p.length>1?pd(p):'');me.approach=p=>appP.setAttribute('d',p?pd(p):'');
+  me.clear=()=>{me.done(null);me.actual(null);me.approach(null);L.mk.replaceChildren();car.classList.add('off')};
+  me.marker=(x,y,txt,col)=>{const g=mk('g',{transform:`translate(${x} ${y})`},L.mk);mk('circle',{r:8,fill:col||'var(--t-bad)',stroke:'var(--surface)','stroke-width':2},g);const t=mk('text',{'text-anchor':'middle',y:3.5,fill:'#fff','font-size':10,'font-weight':800},g);t.textContent=txt};
+  me.pins=(a,b)=>{pick.classList.toggle('off',!a);dest.classList.toggle('off',!b);if(a)pick.setAttribute('transform',`translate(${a.x} ${a.y})`);if(b)dest.setAttribute('transform',`translate(${b.x} ${b.y})`)};
+  me.showCar=(on)=>car.classList.toggle('off',!on);me.carAt=(x,y,a)=>pose(car,x,y,a);
+  me.fit=(pts,pad,mode)=>{
+    const r=svg.getBoundingClientRect(),ratio=(r.width||380)/(r.height||300),xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+    const x0=Math.min(...xs)-pad,x1=Math.max(...xs)+pad,y0=Math.min(...ys)-pad,y1=Math.max(...ys)+pad;let w=x1-x0,h=y1-y0;
+    if(w/h<ratio)w=h*ratio;else h=w/ratio;if(w<230){h*=230/w;w=230}
+    me.tgt={x:(x0+x1)/2-w/2,y:(y0+y1)/2-h/2,w,h,pts,pad};
+    if(mode==='instant'||RM){me.tw++;me.cam={x:me.tgt.x,y:me.tgt.y,w,h};apply();return}
+    const my=++me.tw,from={...me.cam},t0=performance.now();
+    (function f(n){if(my!==me.tw)return;const t=Math.min(1,(n-t0)/650),e=1-Math.pow(1-t,3);['x','y','w','h'].forEach(k=>me.cam[k]=from[k]+(me.tgt[k]-from[k])*e);apply();if(t<1)requestAnimationFrame(f)})(t0);
+  };
+  me.toPt=ev=>{const p=svg.createSVGPoint();p.x=ev.clientX;p.y=ev.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());return{x:q.x,y:q.y}};
+  new ResizeObserver(()=>{if(me.tgt)me.fit(me.tgt.pts,me.tgt.pad,'instant')}).observe(host);
+  (function loop(now){if(!svg.isConnected)return;if(me.ambOn&&!RM)me.amb.forEach(a=>{const A=graph(me.city).pl[a.e.a],B=graph(me.city).pl[a.e.b],ph=now*.00032+a.ph,t=(1-Math.cos(ph))/2,f=Math.sin(ph)>=0?1:-1;
+    pose(a.g,A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t,Math.atan2((B.x-A.x)*f,-(B.y-A.y)*f)*180/Math.PI)});requestAnimationFrame(loop)})(performance.now());
+  me.ambient=on=>{me.ambOn=on;me.amb.forEach(a=>a.g.classList.toggle('off',!on))};
+  apply();return me;
+}
+
+/* ---------- App state ---------- */
+const APP={tab:'rider',city:'dhaka'};
+let SPD=1;
+const R={st:'home',svc:'ride',veh:'car',ex:defEx('ride'),pay:'cash',pick:null,drop:null,route:null,q:'',mode:null,sched:'',T:null,rating:0,tip:0,alerts:[],note:'',prev:'home',cat:'Driver behaviour'};
+let RM_MAP=null,timers=[],animId=0,simTick=0;
+const later=(fn,ms)=>{timers.push(setTimeout(fn,ms/SPD))};
+const clearTimers=()=>{timers.forEach(clearTimeout);timers=[];animId++};
+const PIN='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>';
+const BACK='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+const PAYS=[['cash','Cash'],['bkash','bKash'],['nagad','Nagad'],['card','Card']];
+const PAYN=Object.fromEntries(PAYS);
+const hh=h=>String(h).padStart(2,'0')+':00';
+const hourCong=()=>{const g=graph(APP.city);return g.E.reduce((s,e)=>s+cong(e,APP.city),0)/g.E.length};
+function updateChip(){
+  const c=hourCong(),lab=c<.3?'Light':c<.55?'Moderate':'Heavy',t=$('#tchip');
+  t.className='tchip '+(c<.3?'':c<.55?'mid':'bad');$('#tlabel').textContent=`${CITIES[APP.city].n} traffic: ${lab} · updated ${hh(HOUR)}`;
+}
+function ownLoc(){const g=graph(APP.city);return mkPt(APP.city,g.me.x,g.me.y,'Your location (simulated GPS)')}
+function resetPlan(){R.pick=ownLoc();R.drop=null;R.route=null;R.q='';R.mode=null}
+function nearName(x,y){const g=graph(APP.city);return 'Pin near '+g.pl[nearNode(g,x,y)].n}
+function computeRoute(){
+  R.route=route(APP.city,R.pick,R.drop);
+  const h=HOUR;HOUR=3;const f=route(APP.city,R.pick,R.drop);HOUR=h;R.free=f.min;
+  RM_MAP.route(R.route.pts);RM_MAP.pins(R.pick,R.drop);RM_MAP.fit([R.pick,R.drop,...R.route.pts],40,'smooth');
+}
+function suggestions(){
+  const g=graph(APP.city),q=R.q.trim().toLowerCase(),pref=R.svc==='amb'?'h':R.svc==='tour'?'t':null;
+  let l=g.pl.map(p=>({...p,d:dist(p,R.pick)}));if(q)l=l.filter(p=>p.n.toLowerCase().includes(q));
+  l.sort((a,b)=>(pref?((b.t===pref)-(a.t===pref)):0)||a.d-b.d);return l.slice(0,8);
+}
+const placeRows=()=>{const l=suggestions();return l.length?l.map(p=>`<button class="place" type="button" data-act="drop" data-id="${p.id}"><span class="ic">${PIN}</span><span class="tx"><b>${esc(p.n)}</b><small>${p.t==='h'?'Hospital':p.t==='t'?'Tourist spot':p.t==='x'?'Station or airport':'Area'}</small></span><small>${(p.d/U*1.2).toFixed(1)} km</small></button>`).join(''):'<p class="note">No match. Tap "Map" to drop a pin anywhere in the city.</p>'};
+
+/* ---------- Rider sheet views ---------- */
+const svcTabs=()=>`<div class="svc" role="group" aria-label="Service">${Object.keys(SVC).map(k=>`<button type="button" data-act="svc" data-k="${k}" aria-pressed="${R.svc===k}">${SVC[k].n}</button>`).join('')}</div>`;
+function vcar(){const v=SVC[R.svc].veh.find(x=>x.id===R.veh);return v}
+function fareNow(vid){return calcFare(R.svc,vid||R.veh,R.ex,R.route.km,R.route.min,APP.city)}
+const driverRow=d=>`<div class="driver"><div class="avatar">${esc(d.name.split(' ').map(w=>w[0]).slice(0,2).join(''))}</div><div class="d-info"><b>${esc(d.name)}</b>&#9733; ${d.rating} &middot; ${esc(d.car)}</div><div class="plate">${esc(d.plate).replace(' ','<br>')}</div></div>`;
+const V={
+ home:()=>`<h2>Where to?</h2>${svcTabs()}
+  <div class="fld"><span class="d"></span><div class="tx"><small>Pickup</small><b>${esc(R.pick.label)}</b></div><button class="link" type="button" data-act="own">My location</button><button class="link" type="button" data-act="mapmode" data-m="pick">Map</button></div>
+  <div class="fld"><span class="d dest"></span><div class="tx"><small>Drop-off</small><input id="q" type="search" placeholder="Search place in ${CITIES[APP.city].n}" autocomplete="off" aria-label="Drop-off" value="${esc(R.q)}"></div><button class="link" type="button" data-act="mapmode" data-m="drop">Map</button></div>
+  ${R.svc==='amb'?'<div class="warn">For a life-threatening emergency call 999 first. Nearest hospitals are listed first.</div>':''}
+  <div class="plist" id="plist">${placeRows()}</div>`,
+ options:()=>{
+  const s=SVC[R.svc],delay=R.route.min-R.free;
+  const cards=s.veh.map(v=>`<button class="veh" type="button" data-act="veh" data-id="${v.id}" aria-pressed="${R.veh===v.id}"><span class="tx"><b>${v.n}</b><small>${v.d}${v.hr?'':' · '+R.route.min+' min'}</small></span><span class="price">${tk(fareNow(v.id).total)}</span></button>`).join('');
+  const ex=s.ex.map(e=>e.t==='seg'?`<div class="opt"><label>${e.l}</label><div class="seg" role="group">${e.o.map(o=>`<button class="chip" type="button" data-act="ex" data-id="${e.id}" data-v="${o}" aria-pressed="${R.ex[e.id]===o}">${o}${e.u}</button>`).join('')}</div></div>`
+   :e.t==='step'?`<div class="opt"><label>${e.l} (${tk(e.p)} each)</label><div class="step"><button type="button" data-act="step" data-id="${e.id}" data-d="-1" aria-label="Fewer">&minus;</button><b>${R.ex[e.id]}</b><button type="button" data-act="step" data-id="${e.id}" data-d="1" aria-label="More">+</button></div></div>`
+   :`<div class="opt"><label><input type="checkbox" data-act="chk" data-id="${e.id}" ${R.ex[e.id]?'checked':''} style="width:auto;min-height:0"> ${e.l} (+${tk(e.p)})</label></div>`).join('');
+  const sched=(R.svc==='ride'||R.svc==='amb')?'':`<div class="opt"><label for="sch">Date and time</label><input type="datetime-local" id="sch" value="${R.sched}"></div>`;
+  const f=fareNow();
+  return `<div class="row-head"><button class="icon-btn" type="button" data-act="back" aria-label="Back">${BACK}</button><div><h2>To ${esc(R.drop.label)}</h2><p class="sub">${R.route.km.toFixed(1)} km · about ${R.route.min} min${delay>=3?` · traffic adds ${delay} min`:''}</p></div></div>
+  ${cards}<div class="opts">${ex}${sched}
+  <div class="opt"><label>Pay with</label><div class="seg">${PAYS.map(([k,n])=>`<button class="chip" type="button" data-act="pay" data-id="${k}" aria-pressed="${R.pay===k}">${n}</button>`).join('')}</div></div></div>
+  <details><summary style="cursor:pointer;font-weight:600;min-height:32px">Fare breakdown</summary><dl class="fare">${f.lines.map(l=>`<div><dt>${l[0]}</dt><dd>${tk(l[1])}</dd></div>`).join('')}<div><dt>Service fee (${SET.riderPct}%)</dt><dd>${tk(f.riderFee)}</dd></div><div class="total"><dt>Total</dt><dd>${tk(f.total)}</dd></div></dl></details>
+  <button class="btn btn-primary" type="button" data-act="request" style="margin-top:10px">${R.svc==='ride'||R.svc==='amb'?'Request':'Book'} ${vcar().n} · ${tk(f.total)}</button>
+  ${R.svc==='ride'||R.svc==='amb'?'':'<p class="note">The demo dispatches a driver right away. A real booking is dispatched at the chosen time.</p>'}`;
+ }
+};
+const CARSVG='<svg viewBox="0 0 56 28" width="34" height="17" fill="currentColor" aria-hidden="true"><path d="M13 13l6-8h17l7 8z"/><rect x="3" y="12" width="50" height="10" rx="4"/><circle cx="16" cy="22" r="4.5" stroke="var(--accent)" stroke-width="2.5"/><circle cx="41" cy="22" r="4.5" stroke="var(--accent)" stroke-width="2.5"/></svg>';
+const alertsHTML=()=>R.alerts.filter(a=>!a.hide).map((a,i)=>`<div class="alert ${a.k==='off'?'':'bad'}" role="alert"><div style="flex:1"><b>${a.k==='dev'?'Route changed':a.k==='stop'?'Unexpected stop':a.k==='off'?'Driver app is off':'Emergency sent'}</b>${esc(a.txt)}<div class="acts" style="display:flex;gap:8px;margin-top:6px"><button class="sbtn" type="button" data-act="dismiss" data-i="${R.alerts.indexOf(a)}">I am fine</button><button class="sbtn bad" type="button" data-act="report">Report</button></div></div></div>`).join('');
+const demoBox=()=>{const T=R.T;return `<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;min-height:32px;color:var(--muted)">Demo controls: simulate incidents</summary><div class="actions" style="grid-template-columns:1fr">
+ <button class="btn btn-ghost" type="button" data-act="dev">Driver takes a different route</button>
+ <button class="btn btn-ghost" type="button" data-act="stop">Car stops (alert only when there is no traffic)</button>
+ <button class="btn btn-ghost" type="button" data-act="off">Driver turns off the app</button></div></details>`};
+V.searching=()=>`<div class="center"><div class="radar"><span></span><span></span><i>${CARSVG}</i></div><h2>Finding your ${vcar()?vcar().n:'driver'}</h2><p class="sub" id="searchSub">Checking drivers near ${esc(R.pick.label)}</p><button class="btn btn-ghost" style="margin-top:14px" type="button" data-act="cancel">Cancel request</button></div>`;
+V.enroute=()=>{const T=R.T;return `<div class="eta-row"><div><div class="eta" id="etaBig">${T.appr.min} min</div><p class="sub">Your driver is on the way</p></div><div class="pin">Your PIN<b>${T.driver.pin}</b></div></div><div class="bar"><i id="bar"></i></div>${driverRow(T.driver)}
+ <p class="note" id="canNote"></p><div class="actions"><button class="btn btn-ghost" type="button" data-act="msg">Message</button><button class="btn btn-ghost" type="button" data-act="call">Call</button><button class="btn btn-ghost" type="button" data-act="cancel">Cancel</button></div>
+ <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;min-height:32px;color:var(--muted)">Demo controls</summary><button class="btn btn-ghost" style="margin-top:8px" type="button" data-act="dcancel">Driver cancels (penalty ${tk(SET.penalty)}, new driver)</button></details>`};
+V.arrived=()=>{const T=R.T;return `<div class="eta-row"><div><div class="eta">${esc(T.driver.name.split(' ')[0])} is here</div><p class="sub">${esc(T.driver.car)} · ${esc(T.driver.plate)}</p></div><div class="pin">Your PIN<b>${T.driver.pin}</b></div></div>${driverRow(T.driver)}<p class="note">Check the plate, then tell the driver your PIN. Tapping Start trip is you getting in.</p><p class="note" id="canNote"></p>
+ <div class="actions two" style="margin-top:12px"><button class="btn btn-primary" type="button" data-act="start">Start trip</button><button class="btn btn-ghost" type="button" data-act="cancel">Cancel</button></div>`};
+V.trip=()=>{const T=R.T;return `<div id="alerts">${alertsHTML()}</div><div class="eta-row"><div><div class="eta" id="etaBig">${T.route.min} min</div><p class="sub" id="tripSub">${T.route.km.toFixed(1)} km to ${esc(T.to.label)}</p></div><span class="badge ${T.driverApp?'ok':'warn'}" id="trk">Tracking: ${T.tracking}</span></div><div class="bar"><i id="bar"></i></div>${driverRow(T.driver)}
+ <div class="actions"><button class="btn btn-ghost" type="button" data-act="share">Share trip</button><button class="btn btn-ghost" type="button" data-act="sos">Emergency</button><button class="btn btn-ghost" type="button" data-act="report">Report</button></div>${demoBox()}`};
+V.done=()=>{const T=R.T,tot=T.fare.total+R.tip,lab=['','Poor','Fair','Good','Great','Excellent'];
+ return `<div class="center"><h2>You have arrived</h2><p class="sub">${esc(T.to.label)}</p></div>
+ <div class="stars" role="group" aria-label="Rate your driver">${[1,2,3,4,5].map(n=>`<button class="star${R.rating>=n?' on':''}" type="button" data-act="star" data-n="${n}" aria-label="${n} star" aria-pressed="${R.rating===n}">&#9733;</button>`).join('')}</div>
+ <p class="note center" style="margin:0">${R.rating?lab[R.rating]:'How was your ride with '+esc(T.driver.name.split(' ')[0])+'?'}</p>
+ <div class="seg" style="justify-content:center;margin:12px 0" role="group" aria-label="Tip">${[0,20,50,100].map(v=>`<button class="chip" type="button" data-act="tip" data-v="${v}" aria-pressed="${R.tip===v}">${v?tk(v):'No tip'}</button>`).join('')}</div>
+ <dl class="fare">${T.fare.lines.map(l=>`<div><dt>${l[0]}</dt><dd>${tk(l[1])}</dd></div>`).join('')}<div><dt>Service fee (${SET.riderPct}%)</dt><dd>${tk(T.fare.riderFee)}</dd></div>${R.tip?`<div><dt>Tip</dt><dd>${tk(R.tip)}</dd></div>`:''}<div class="total"><dt>Total</dt><dd>${tk(tot)}</dd></div></dl>
+ <p class="note" style="margin:0 0 10px">${R.pay==='cash'?'Pay your driver in cash.':'Paid with '+PAYN[R.pay]+'.'}</p>
+ <div class="actions two"><button class="btn btn-primary" type="button" data-act="done">Done</button><button class="btn btn-ghost" type="button" data-act="report">Report a problem</button></div>`};
+V.cancelConfirm=()=>{const i=cancelInfo();return `<h2>Cancel this ride?</h2><p class="sub">${i.free?'You can cancel free of charge.':'The free cancellation window has ended.'}</p>
+ ${i.free?'':`<div class="warn">A cancellation fee of <b>${tk(i.fee)}</b> will be added to your next ride. Your driver is already on the way.</div>`}
+ ${R.svc==='amb'?'<div class="warn">If this is an emergency, call 999.</div>':''}
+ <div class="actions two" style="margin-top:12px"><button class="btn btn-primary" type="button" data-act="keep">Keep ride</button><button class="btn btn-danger" type="button" data-act="docancel">Cancel ride</button></div>`};
+V.cancelled=()=>{const T=R.T;return `<div class="center"><h2>Ride cancelled</h2><p class="sub">${T.cancelFee?`Cancellation fee ${tk(T.cancelFee)} will be added to your next ride.`:'You were not charged.'}</p><button class="btn btn-primary" style="margin-top:16px" type="button" data-act="done">Back to home</button></div>`};
+V.complain=()=>{const cats=['Car condition','Driver behaviour','Overcharge','Safety','Other'];
+ return `<div class="row-head"><button class="icon-btn" type="button" data-act="cclose" aria-label="Back">${BACK}</button><div><h2>Report a problem</h2><p class="sub">${R.T?'Trip '+R.T.id+' with '+esc(R.T.driver.name):'Tell us what happened'}</p></div></div>
+ <div class="opt"><label>What went wrong?</label><div class="seg">${cats.map(c=>`<button class="chip" type="button" data-act="cat" data-v="${c}" aria-pressed="${R.cat===c}">${c}</button>`).join('')}</div></div>
+ <div class="opt" style="margin-top:10px"><label for="ctext">Details</label><textarea id="ctext" rows="4" style="width:100%;background:var(--surface-2);border:1.5px solid var(--line);border-radius:12px;padding:10px;font:inherit;color:var(--fg)" placeholder="For example: the car had a broken seat belt, or the driver was rude."></textarea></div>
+ <button class="btn btn-primary" style="margin-top:12px" type="button" data-act="csend">Send to Car Service</button>`};
+function cancelInfo(){const T=R.T;if(!T||!T.accepted)return{fee:0,free:true,left:0};const left=SET.graceMin*60-T.simSec;if(left>0)return{fee:0,free:true,left};
+  let fee=SET.cancelFee;if(T.svc!=='ride'&&T.svc!=='amb')fee=Math.max(fee,Math.round(T.fare.sub*SET.schedPct/100));return{fee,free:false,left:0}}
+const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function updCancelNote(){const n=$('#canNote');if(!n||!R.T)return;const i=cancelInfo();n.textContent=i.free?`Free cancellation ends in ${mmss(i.left)}`:`Cancelling now costs ${tk(i.fee)}`}
+const setT=(id,t)=>{const n=document.getElementById(id);if(n&&n.textContent!==t)n.textContent=t};
+const setBar=e=>{const n=document.getElementById('bar');if(n)n.style.width=(Math.max(0,Math.min(1,e))*100).toFixed(1)+'%'};
+
+/* ---------- Rider engine ---------- */
+let TM=null;
+function render(){const s=$('#sheet');if(s)s.innerHTML=V[R.st]();updCancelNote()}
+function go(st){
+  R.st=st;render();const sh=$('#sheet');if(sh)sh.scrollTop=0;if(!RM_MAP)return;
+  RM_MAP.ambient(['home','options','searching'].includes(st));
+  if(st==='home'){clearTimers();RM_MAP.route(null);RM_MAP.clear();RM_MAP.pins(R.pick,null);RM_MAP.fit([R.pick],110,'smooth')}
+  else if(st==='searching'){RM_MAP.pins(R.pick,R.drop);RM_MAP.fit([R.pick],100,'smooth')}
+  else if(st==='enroute'||st==='arrived'){RM_MAP.fit(R.T.appr.pts,55,'smooth')}
+  else if(st==='trip'){RM_MAP.fit(R.T.route.pts,45,'smooth')}
+}
+function reset(){clearTimers();TM=null;R.T=null;R.alerts=[];RM_MAP.clear();RM_MAP.dim(false);resetPlan();go('home')}
+function request(){
+  const sv=R.svc,f=fareNow(),d=pickDriver(APP.city,sv);
+  const T={id:'T'+(1000+DB.trips.length+1),city:APP.city,rider:DB.riders[0],driver:d,svc:sv,vehN:vcar().n,pay:R.pay,fare:f,ex:{...R.ex},from:R.pick,to:R.drop,route:R.route,
+    PP:new Path(R.route.pts),actual:[],events:[],alerts:[],status:'live',tracking:'driver app',driverApp:true,penalties:0,simSec:0,accepted:false,at:Date.now(),rating:0,tip:0,cancelFee:0,complaints:[]};
+  DB.trips.unshift(T);R.T=T;R.alerts=[];R.rating=0;R.tip=0;match(T);
+}
+function match(T){clearTimers();T.accepted=false;go('searching');
+  later(()=>setT('searchSub',T.driver.name.split(' ')[0]+' accepted your request'),2200);later(()=>approach(T),3400)}
+function move(P,dur,cb,done){const my=++animId;let s=0,last=performance.now();
+  (function f(now){if(my!==animId)return;s=Math.min(P.len,s+P.len/dur*(now-last)*SPD);last=now;const p=P.at(s);RM_MAP.carAt(p.x,p.y,p.ang);cb&&cb(s/P.len);if(s<P.len)requestAnimationFrame(f);else done&&done()})(last)}
+function approach(T){
+  const g=graph(T.city),ad=g.adj[T.from.n],nb=ad[(seq++)%ad.length].to,st={x:g.pl[nb].x,y:g.pl[nb].y,n:nb};
+  const r=route(T.city,st,T.from);T.appr=r;T.accepted=true;T.simSec=0;
+  RM_MAP.approach(r.pts);RM_MAP.dim(true);RM_MAP.showCar(true);go('enroute');
+  const P=new Path(r.pts);
+  move(P,Math.max(5000,r.min*900),e=>{const left=Math.ceil(r.min*(1-e));setT('etaBig',left>0?left+' min':'Arriving');setBar(e)},()=>go('arrived'));
+}
+function startTrip(){
+  const T=R.T;R.alerts=[];RM_MAP.approach(null);RM_MAP.dim(false);RM_MAP.showCar(true);
+  const P=T.PP,dur=Math.min(16000,Math.max(9000,T.route.min*800));
+  const my=++animId;TM={my,P,dur,s:0,v:P.len/dur,paused:false,pauseLeft:0,stopSim:0,stopAl:false,dev:false,base:0,last:performance.now(),crumb:0,x:P.pts[0].x,y:P.pts[0].y};
+  T.startedAt=Date.now();T.actual=[{x:TM.x,y:TM.y,src:'driver app'}];go('trip');requestAnimationFrame(tripFrame);
+}
+function raise(k,txt){const T=R.T,a={k,txt,at:Date.now(),x:TM.x,y:TM.y};T.alerts.push(a);T.events.push(a);R.alerts.push(a);
+  RM_MAP.marker(a.x,a.y,k==='dev'?'!':k==='stop'?'S':k==='off'?'X':'SOS',k==='off'?'var(--warn)':undefined);
+  const el=$('#alerts');if(el)el.innerHTML=alertsHTML();toast(k==='dev'?'Alert: route changed':k==='stop'?'Alert: unexpected stop':k==='off'?'Driver app is off':'Emergency sent')}
+function tripFrame(now){
+  const T=R.T;if(!TM||TM.my!==animId||!T)return;
+  const dt=(now-TM.last)*SPD;TM.last=now;
+  if(TM.paused){TM.pauseLeft-=dt;TM.stopSim+=dt/1000*SIMX;
+    if(TM.pauseLeft<=0){TM.paused=false}
+    else if(!TM.stopAl&&TM.stopSim>=SET.stopMin*60){const c=trafficAt(T.city,TM.x,TM.y);
+      if(c<.35){TM.stopAl=true;raise('stop',`The car has been stopped for ${SET.stopMin} minutes and there is no traffic ahead. Is everything fine?`)}
+      else if(!TM.noted){TM.noted=true;toast('Stopped in heavy traffic. No alert needed.')}}}
+  else TM.s=Math.min(TM.P.len,TM.s+TM.v*dt);
+  const p=TM.P.at(TM.s);TM.x=p.x;TM.y=p.y;RM_MAP.carAt(p.x,p.y,p.ang);
+  if(!TM.dev&&T.PP.off(p.x,p.y)>SET.devM/1000*U){TM.dev=true;raise('dev','Your driver left the planned route shown on the map. Check the new road.')}
+  if(now-TM.crumb>450){TM.crumb=now;T.actual.push({x:p.x,y:p.y,src:T.driverApp?'driver app':'rider phone'})}
+  const e=TM.s/TM.P.len,all=TM.base+(1-TM.base)*e;
+  if(TM.dev)RM_MAP.actual(T.actual);else RM_MAP.done(T.PP.upTo(TM.s));
+  const left=Math.ceil(T.route.min*(1-all));setT('etaBig',left>0?left+' min':'Arriving');setT('tripSub',(T.route.km*(1-all)).toFixed(1)+' km to '+T.to.label);setBar(all);
+  if(TM.s>=TM.P.len&&!TM.paused){finish(T);return}
+  requestAnimationFrame(tripFrame);
+}
+function finish(T){T.status='completed';T.endAt=Date.now();TM=null;T.actual.push({x:T.to.x,y:T.to.y,src:T.driverApp?'driver app':'rider phone'});go('done')}
+function incident(k){
+  const T=R.T;if(!TM)return;
+  if(k==='stop'){TM.paused=true;TM.pauseLeft=16000;TM.stopSim=0;TM.stopAl=false;TM.noted=false;const c=trafficAt(T.city,TM.x,TM.y);toast(c<.35?`Car stopped on a quiet road. An alert fires after ${SET.stopMin} simulated minutes.`:`Traffic is heavy here, so a stop is normal and no alert is sent. Set Time to a quiet hour such as 03:00 to see the alert.`)}
+  else if(k==='off'){if(!T.driverApp)return toast('Driver app is already off');T.driverApp=false;T.tracking='rider phone';setT('trk','Tracking: rider phone');const b=$('#trk');if(b)b.className='badge warn';
+    raise('off','The driver turned off the app during the trip. Car Service keeps recording the route from your phone.')}
+  else if(k==='dev'){
+    if(TM.dev)return toast('The route already changed');
+    const g=graph(T.city),dv=SET.devM/1000*U,cur={x:TM.x,y:TM.y,n:nearNode(g,TM.x,TM.y)};
+    let best=null,far=null;g.pl.forEach((q,i)=>{const o=T.PP.off(q.x,q.y);if(!far||o>far.o)far={i,o};if(o>dv*1.5){const rr=route(T.city,cur,T.to,i);if(!best||rr.km<best.r.km)best={i,r:rr,o}}});
+    const pick=best||{i:far.i,r:route(T.city,cur,T.to,far.i),o:far.o},r=pick.r,fr=TM.base+(1-TM.base)*(TM.s/TM.P.len);
+    TM.base=fr;TM.P=new Path(r.pts);TM.s=0;TM.v=TM.P.len/Math.max(3000,TM.dur*(1-fr)*1.4);
+    if(pick.o<dv*1.2&&!TM.dev){TM.dev=true;raise('dev','Your driver left the planned route shown on the map. Check the new road.')}
+  }
+}
+function doCancel(){
+  const T=R.T,i=cancelInfo();clearTimers();T.status='cancelled';T.cancelFee=i.fee;T.endAt=Date.now();TM=null;RM_MAP.clear();RM_MAP.dim(false);go('cancelled');
+}
+function driverCancel(){
+  const T=R.T;T.penalties++;T.events.push({k:'dcancel',at:Date.now(),txt:'Driver cancelled before pickup. Penalty applied.'});
+  toast(`Driver cancelled. Penalty ${tk(SET.penalty)} applied. Finding a new driver.`);RM_MAP.approach(null);RM_MAP.showCar(false);
+  T.driver=pickDriver(T.city,T.svc);match(T);
+}
+setInterval(()=>{const T=R.T;if(T&&T.accepted&&T.status==='live'){T.simSec+=.25*SIMX*SPD;updCancelNote()}},250);
+
+/* ---------- Rider mount and events ---------- */
+function hint(t){const h=$('#mhint');if(!h)return;h.hidden=!t;h.textContent=t||''}
+function tomorrow9(){const d=new Date(Date.now()+864e5);d.setHours(9,0,0,0);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T09:00`}
+function mountRider(){
+  $('#vR').innerHTML=`<div class="stage"><div class="app"><div class="map-wrap" id="mapWrap"><div class="legend"><span><i style="background:var(--t-ok)"></i>Free</span><span><i style="background:var(--t-mid)"></i>Busy</span><span><i style="background:var(--t-bad)"></i>Jam</span><span id="updAt">Updated ${hh(HOUR)}</span></div><button class="speed" id="speed" type="button" aria-label="Demo speed 1 times">Speed 1&times;</button><div class="map-hint" id="mhint" hidden></div></div><section class="sheet" id="sheet" aria-label="Ride panel"></section></div></div>`;
+  RM_MAP=createMap($('#mapWrap'),{ambient:true,label:'City map with your pickup, route and driver'});RM_MAP.svg.id='map';
+  RM_MAP.setCity(APP.city);resetPlan();RM_MAP.ambient(true);RM_MAP.pins(R.pick,null);go('home');
+  RM_MAP.svg.addEventListener('click',ev=>{if(!R.mode)return;const p=RM_MAP.toPt(ev),pt=mkPt(APP.city,p.x,p.y,nearName(p.x,p.y)),m=R.mode;R.mode=null;hint('');
+    if(m==='pick'){R.pick=pt;if(R.drop){computeRoute();go('options')}else{RM_MAP.pins(R.pick,null);render()}}else{R.drop=pt;computeRoute();go('options')}});
+  $('#speed').addEventListener('click',()=>{SPD=SPD===1?2:SPD===2?4:1;const b=$('#speed');b.innerHTML='Speed '+SPD+'&times;';b.setAttribute('aria-label','Demo speed '+SPD+' times')});
+  const sh=$('#sheet');sh.addEventListener('click',onSheet);
+  sh.addEventListener('input',e=>{if(e.target.id==='q'){R.q=e.target.value;$('#plist').innerHTML=placeRows()}});
+  sh.addEventListener('change',e=>{if(e.target.id==='sch')R.sched=e.target.value});
+  sh.addEventListener('keydown',e=>{if(e.target.id==='q'&&e.key==='Enter'){const l=suggestions();if(l[0])pickDrop(l[0].id)}});
+}
+function pickDrop(id){R.drop=placePt(APP.city,+id);computeRoute();go('options')}
+function onSheet(e){
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,d=b.dataset;
+  switch(a){
+    case 'svc':R.svc=d.k;R.ex=defEx(d.k);R.veh=d.k==='ride'?'car':SVC[d.k].veh[0].id;R.sched=(d.k==='ride'||d.k==='amb')?'':tomorrow9();render();break;
+    case 'own':R.pick=ownLoc();RM_MAP.pins(R.pick,null);RM_MAP.fit([R.pick],110,'smooth');render();toast('Using your location (simulated GPS)');break;
+    case 'mapmode':R.mode=d.m;hint(d.m==='pick'?'Tap the map to set pickup':'Tap the map to set drop-off');break;
+    case 'drop':pickDrop(d.id);break;
+    case 'back':R.drop=null;go('home');break;
+    case 'veh':R.veh=d.id;render();break;
+    case 'ex':R.ex[d.id]=+d.v;render();break;
+    case 'step':{const e2=SVC[R.svc].ex.find(x=>x.id===d.id);R.ex[d.id]=Math.max(e2.min,Math.min(e2.max,R.ex[d.id]+(+d.d)));render();break}
+    case 'chk':R.ex[d.id]=b.checked;render();break;
+    case 'pay':R.pay=d.id;render();break;
+    case 'request':request();break;
+    case 'cancel':R.prevSt=R.st;R.st='cancelConfirm';render();break;
+    case 'keep':R.st=R.prevSt||'enroute';render();break;
+    case 'docancel':doCancel();break;
+    case 'dcancel':driverCancel();break;
+    case 'start':startTrip();break;
+    case 'dev':case 'stop':case 'off':incident(a);break;
+    case 'dismiss':R.alerts[+d.i].hide=true;$('#alerts').innerHTML=alertsHTML();break;
+    case 'share':toast('Live trip link copied (demo)');break;
+    case 'sos':if(TM){raise('sos','Your live location and trip details were sent to Car Service managers. The real app also dials 999.')}break;
+    case 'msg':toast('Messaging is switched off in this demo');break;
+    case 'call':toast('Calling is switched off in this demo');break;
+    case 'report':R.prevSt=R.st;R.st='complain';render();break;
+    case 'cat':R.cat=d.v;{const t=($('#ctext')||{}).value;render();if($('#ctext'))$('#ctext').value=t||''}break;
+    case 'cclose':R.st=R.prevSt||'home';render();break;
+    case 'csend':{const T=R.T,tx=($('#ctext')||{}).value||'';
+      const c={id:'C'+(DB.complaints.length+1),tripId:T?T.id:'-',rider:DB.riders[0].name,riderPhone:DB.riders[0].phone,driverId:T?T.driver.id:'-',driver:T?T.driver.name:'-',plate:T?T.driver.plate:'-',cat:R.cat,text:tx||'(no details)',status:'open',at:Date.now(),city:APP.city};
+      DB.complaints.unshift(c);if(T)T.complaints.push(c.id);toast('Report sent. A manager will review it.');R.st=R.prevSt||'home';render();break}
+    case 'star':R.rating=+d.n;if(R.T)R.T.rating=R.rating;render();break;
+    case 'tip':R.tip=+d.v;if(R.T)R.T.tip=R.tip;render();break;
+    case 'done':reset();break;
+  }
+}
+function applyHour(h,auto){
+  HOUR=h;$('#hourSel').value=h;if(RM_MAP)RM_MAP.traffic();updateChip();const u=$('#updAt');if(u)u.textContent='Updated '+hh(HOUR);
+  if(R.drop&&R.st==='options')computeRoute();if(R.st==='options'||R.st==='home')render();
+  toast((auto?'Map and traffic refreshed for ':'Traffic set to ')+hh(h));
+}
+function setCity(cid){
+  if(R.T&&R.T.status==='live'&&['searching','enroute','arrived','trip'].includes(R.st)){$('#citySel').value=APP.city;return toast('Finish or cancel your ride first')}
+  APP.city=cid;RM_MAP.setCity(cid);resetPlan();RM_MAP.pins(R.pick,null);updateChip();go('home');
+}
+
+/* ---------- Sample data ---------- */
+function seedDB(){
+  DB.managers=[{id:'M1',name:'Nusrat Jahan',phone:'01711000111',role:'manager'},{id:'M2',name:'Tanvir Hasan',phone:'01811000222',role:'manager'},{id:'M3',name:'Rima Akter',phone:'01911000333',role:'support'}];
+  DB.riders=[['Rahim Uddin','01712345678'],['Farzana Akter','01819223344'],['Tanvir Ahmed','01915667788'],['Shirin Sultana','01611889900'],['Mahbub Alam','01511556677']].map((r,i)=>({id:'R'+(i+1),name:r[0],phone:r[1]}));
+  const D=(c,sv,o)=>newDriver(c,sv,o);
+  D('dhaka','ride',{name:'Abdul Karim',phone:'01711223344',car:'Toyota Axio',plate:'Dhaka Metro-Ga 11-2345'});
+  D('dhaka','ride',{name:'Md. Sohel Rana',phone:'01811334455',car:'Toyota Premio',plate:'Dhaka Metro-Cha 13-8841'});
+  D('dhaka','amb',{name:'Jahangir Alam',phone:'01911445566',car:'Toyota HiAce Ambulance',plate:'Dhaka Metro-Ha 11-3320'});
+  D('ctg','ride',{name:'Rafiqul Islam',phone:'01611556677',car:'Honda Grace',plate:'Chattogram Metro-Ga 12-7710'});
+  D('khulna','ride',{name:'Mizanur Rahman',phone:'01511667788',car:'Suzuki Swift',plate:'Khulna Metro-Ka 11-5032'});
+  D('sylhet','ride',{name:'Kamal Hossain',phone:'01711778899',car:'Toyota Axio',plate:'Sylhet Metro-Ha 13-4416'});
+  D('dhaka','tour',{name:'Anwar Hossain',phone:'01811889900',car:'Toyota Noah',plate:'Dhaka Metro-Ga 17-9021'});
+  D('cox','tour',{name:'Shahidul Islam',phone:'01911990011',car:'Toyota Hiace',plate:'Cox\'s Bazar-Ga 11-2288'});
+  const ago=d=>Date.now()-d*864e5-Math.random()*3e6;
+  function st(o){
+    const A=placePt(o.c,o.a),B=placePt(o.c,o.b),g=graph(o.c),h=HOUR;HOUR=o.h;const r=route(o.c,A,B);HOUR=h;
+    const ex=Object.assign(defEx(o.sv),o.ex||{}),f=calcFare(o.sv,o.vid,ex,r.km,r.min,o.c),PP=new Path(r.pts);
+    const samp=P=>{const s=[];for(let x=0;x<P.len;x+=6){const p=P.at(x);s.push({x:p.x,y:p.y,src:'driver app'})}return s};
+    let act=samp(PP);const ev=[];const at=ago(o.d);
+    if(o.ev==='dev'){const m=PP.at(PP.len*.45);let via=0,bd=-1;g.pl.forEach((q,i)=>{const k=PP.off(q.x,q.y);if(k>bd){bd=k;via=i}});
+      const r2=route(o.c,{x:m.x,y:m.y,n:nearNode(g,m.x,m.y)},B,via);act=act.filter((p,i)=>i*6<PP.len*.45).concat(samp(new Path(r2.pts)));ev.push({k:'dev',x:m.x,y:m.y,at,txt:'Driver left the planned route. Rider was alerted.'})}
+    if(o.ev==='stop'){const m=PP.at(PP.len*.5);ev.push({k:'stop',x:m.x,y:m.y,at,txt:'Car stopped 3 minutes with no traffic ahead. Rider was alerted.'})}
+    if(o.ev==='off'){const m=PP.at(PP.len*.55);ev.push({k:'off',x:m.x,y:m.y,at,txt:'Driver turned off the app. Route recorded from rider phone.'});act=act.map((p,i)=>i*6>PP.len*.55?{...p,src:'rider phone'}:p)}
+    const T={id:'T'+(900+DB.trips.length),city:o.c,rider:DB.riders[o.r],driver:DB.drivers[o.dr],svc:o.sv,vehN:SVC[o.sv].veh.find(v=>v.id===o.vid).n,pay:o.pay||'cash',fare:f,ex,from:A,to:B,route:r,PP,actual:act,events:ev,alerts:ev.slice(),
+      status:o.s||'completed',tracking:o.ev==='off'?'rider phone':'driver app',driverApp:o.ev!=='off',penalties:0,simSec:0,accepted:true,at,endAt:at+r.min*6e4,rating:o.rt||5,tip:0,cancelFee:o.cf||0,complaints:[]};
+    DB.trips.push(T);return T;
+  }
+  st({c:'dhaka',a:6,b:13,sv:'ride',vid:'car',r:0,dr:0,d:1,h:9,pay:'bkash'});
+  st({c:'dhaka',a:0,b:1,sv:'ride',vid:'cng',r:1,dr:1,d:2,h:18,ev:'stop',rt:4});
+  const t3=st({c:'dhaka',a:5,b:8,sv:'ride',vid:'comf',r:2,dr:1,d:2,h:19,ev:'dev',rt:2,pay:'card'});
+  st({c:'dhaka',a:7,b:12,sv:'amb',vid:'abasic',r:3,dr:2,d:3,h:22});
+  st({c:'ctg',a:0,b:4,sv:'ride',vid:'car',r:4,dr:3,d:3,h:11,pay:'nagad'});
+  st({c:'dhaka',a:10,b:15,sv:'tour',vid:'tsed',r:0,dr:6,d:4,h:10,ex:{hours:4}});
+  const t7=st({c:'sylhet',a:0,b:2,sv:'ride',vid:'car',r:1,dr:5,d:5,h:20,ev:'off',rt:3});
+  st({c:'khulna',a:1,b:5,sv:'ride',vid:'bike',r:2,dr:4,d:5,h:8,s:'cancelled',cf:SET.cancelFee,rt:0});
+  st({c:'cox',a:0,b:5,sv:'tour',vid:'tmic',r:3,dr:7,d:6,h:9,ex:{hours:8}});
+  st({c:'dhaka',a:2,b:13,sv:'off',vid:'obus',r:4,dr:1,d:7,h:14,ex:{wait:1},pay:'card'});
+  const C=(t,cat,text,s)=>{const c={id:'C'+(DB.complaints.length+1),tripId:t.id,rider:t.rider.name,riderPhone:t.rider.phone,driverId:t.driver.id,driver:t.driver.name,plate:t.driver.plate,cat,text,status:s,at:t.at+36e5,city:t.city};DB.complaints.push(c);t.complaints.push(c.id)};
+  C(t3,'Driver behaviour','Driver took a longer road and did not answer when I asked why.','open');
+  C(t7,'Safety','The driver closed his app in the middle of the ride and kept driving.','investigating');
+  C(DB.trips[3],'Car condition','Stretcher lock was loose and the cabin was not clean.','resolved');
+  DB.trips.sort((a,b)=>b.at-a.at);
+}
+
+/* ---------- Driver app ---------- */
+const DRV={id:null,sub:'home',res:null};
+const F={};
+const DOCS=[['nid','NID copy, front and back'],['lic','Driving licence copy'],['reg','Registration paper (blue book)'],['fit','Fitness certificate'],['tax','Tax token'],['ins','Insurance paper'],['car','Car photos, four sides'],['selfie','Live selfie of the driver']];
+const maskP=p=>p?String(p).slice(0,3)+'****'+String(p).slice(-3):'';
+const maskN=n=>n?'*'.repeat(Math.max(0,String(n).length-4))+String(n).slice(-4):'';
+const today=()=>new Date().toISOString().slice(0,10);
+const sample=()=>({name:'Md. Habibur Rahman',phone:'01713998877',spouse:'01813445566',father:'01913112233',nid:'1990456712345',licNo:'DL-0932211',licNid:'1990456712345',licExp:'2029-05-31',city:'dhaka',plate:'Dhaka Metro-Ga 15-6677',model:'Toyota Allion 2018',regNo:'REG-55120',regExp:'2028-02-28',fitExp:'2027-11-30',ownerName:'Md. Habibur Rahman',ownerNid:'1990456712345',consent:false,docs:Object.fromEntries(DOCS.map(d=>[d[0],true]))});
+const PH=/^01[3-9]\d{8}$/,NIDR=/^(\d{10}|\d{13}|\d{17})$/;
+function verify(f){
+  const c=[],add=(ok,t)=>c.push({ok,t}),ph=[f.phone,f.spouse,f.father];
+  add(ph.every(p=>PH.test(p||'')),'Driver, spouse and father mobile numbers are valid Bangladesh numbers (01XXXXXXXXX)');
+  add(new Set(ph).size===3,'The three mobile numbers are all different');
+  const used=DB.drivers.some(d=>[d.phone,d.spouse,d.father].some(p=>ph.includes(p)))||DB.apps.some(a=>a.status!=='rejected'&&a.status!=='declined'&&[a.f.phone,a.f.spouse,a.f.father].some(p=>ph.includes(p)));
+  add(!used,'None of the numbers is already linked to another driver');
+  add(NIDR.test(f.nid||''),'Driver NID has 10, 13 or 17 digits');
+  add(!DB.drivers.some(d=>d.nid===f.nid)&&!DB.apps.some(a=>a.status!=='rejected'&&a.status!=='declined'&&a.f.nid===f.nid),'Driver NID is not registered already');
+  add(!!f.licNo&&f.licNid===f.nid,'NID printed on the driving licence matches the driver NID');
+  add(f.licExp>today(),'Driving licence has not expired');
+  add(NIDR.test(f.ownerNid||''),'Car owner NID has 10, 13 or 17 digits');
+  add(f.ownerNid===f.nid||!!f.consent,f.ownerNid===f.nid?'Driver is the car owner (NIDs match)':'Owner differs from driver and a signed owner consent letter is attached');
+  add(!!f.regNo&&!!f.plate&&!DB.drivers.some(d=>d.plate.toLowerCase()===f.plate.toLowerCase()),'Registration paper number is given and the plate is not registered already');
+  add(f.regExp>today()&&f.fitExp>today(),'Registration and fitness certificate have not expired');
+  add(DOCS.every(d=>f.docs&&f.docs[d[0]]),'All documents and the live selfie are attached');
+  return c;
+}
+function mountDriver(){
+  if(!DRV.id){const d=DB.drivers.find(x=>x.status==='approved');DRV.id=d.id}
+  $('#vD').innerHTML=`<div class="stage"><div class="app"><div style="padding:14px 14px 0"><div class="subtabs" id="dsub" style="margin:0"><button type="button" data-s="home">Home</button><button type="button" data-s="reg">Register as driver</button><button type="button" data-s="app">My application</button></div></div><div id="dbody" style="flex:1;overflow-y:auto;padding:14px 16px 20px"></div></div></div>`;
+  $('#dsub').addEventListener('click',e=>{const b=e.target.closest('button');if(b){DRV.sub=b.dataset.s;drender()}});
+  $('#dbody').addEventListener('click',donclick);$('#dbody').addEventListener('input',e=>{const k=e.target.dataset.f;if(k)F[k]=e.target.value});
+  $('#dbody').addEventListener('change',e=>{const k=e.target.dataset.f;if(k==='city')F.city=e.target.value;if(e.target.id==='drSel'){DRV.id=e.target.value;drender()}
+    if(e.target.dataset.doc)F.docs[e.target.dataset.doc]=e.target.checked;if(k==='consent')F.consent=e.target.checked});
+  drender();
+}
+function drender(){
+  if(!$('#dbody'))return;$$('#dsub button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===DRV.sub));
+  const el=$('#dbody');if(DRV.sub==='home')el.innerHTML=drvHome();else if(DRV.sub==='reg')el.innerHTML=drvForm();else el.innerHTML=drvApp();
+}
+function drvHome(){
+  const d=DB.drivers.find(x=>x.id===DRV.id),trips=DB.trips.filter(t=>t.driver.id===d.id),done=trips.filter(t=>t.status==='completed');
+  const earn=done.reduce((s,t)=>s+t.fare.driverEarn+(t.tip||0),0),live=R.T&&R.T.driver.id===d.id&&R.T.status==='live'?R.T:null;
+  const opts=DB.drivers.filter(x=>x.status==='approved').map(x=>`<option value="${x.id}" ${x.id===d.id?'selected':''}>${esc(x.name)} · ${CITIES[x.city].n}</option>`).join('');
+  return `<div class="opt"><label for="drSel">Signed in as (demo)</label><select id="drSel">${opts}</select></div>
+  <div class="driver" style="margin:12px 0"><div class="avatar">${esc(d.name.split(' ').map(w=>w[0]).slice(0,2).join(''))}</div><div class="d-info"><b>${esc(d.name)}</b>&#9733; ${d.rating} &middot; ${esc(d.car)}<br>${SVC[d.svc].n} · ${CITIES[d.city].n}</div><div class="plate">${esc(d.plate).replace(' ','<br>')}</div></div>
+  <button class="btn ${d.online?'btn-primary':'btn-ghost'}" type="button" data-act="online">${d.online?'You are online. Tap to go offline':'You are offline. Tap to go online'}</button>
+  ${live?`<div class="alert" style="background:var(--accent-soft);color:var(--accent)"><div><b>Trip in progress (${live.id})</b>${esc(live.from.label)} to ${esc(live.to.label)}<br>Rider ${esc(live.rider.name.split(' ')[0])}, ${maskP(live.rider.phone)} · you earn ${tk(live.fare.driverEarn)}<br>Status: ${R.st==='trip'?'On trip':R.st==='arrived'?'Waiting for rider':'Heading to pickup'}</div></div><p class="note">Turning this app off during a trip does not stop tracking. Car Service keeps recording the route from the rider's phone and flags the trip for review.</p>`:'<p class="note">No trip right now. Request a ride in the Rider app tab and this driver may be matched.</p>'}
+  <div class="kpis" style="margin-top:12px"><div class="kpi"><small>Completed trips</small><b>${done.length}</b></div><div class="kpi"><small>Earnings (after ${SET.driverPct}% commission)</small><b>${tk(earn)}</b></div></div>
+  <h3 style="margin:10px 0 6px">Recent trips</h3><div class="list">${trips.slice(0,5).map(t=>`<div class="item"><div class="h"><b>${esc(t.from.label)} to ${esc(t.to.label)}</b><span class="badge ${t.status==='completed'?'ok':'warn'}">${t.status}</span></div><small>${t.id} · fare ${tk(t.fare.sub)} · commission ${tk(t.fare.driverComm)} · you earn ${tk(t.fare.driverEarn)}</small></div>`).join('')||'<p class="note">No trips yet.</p>'}</div>`;
+}
+function drvForm(){
+  if(!F.name)Object.assign(F,{docs:{},city:APP.city,licExp:'',regExp:'',fitExp:''});
+  const t=(k,l,ph,full)=>`<div class="opt ${full?'full':''}"><label for="f_${k}">${l}</label><input id="f_${k}" data-f="${k}" value="${esc(F[k]||'')}" placeholder="${ph||''}" autocomplete="off"></div>`;
+  const dt=(k,l)=>`<div class="opt"><label for="f_${k}">${l}</label><input type="date" id="f_${k}" data-f="${k}" value="${esc(F[k]||'')}"></div>`;
+  return `<h2>Register as a driver</h2><p class="sub">Car Service checks your numbers and papers against each other before a manager reviews them.</p>
+  <button class="btn btn-ghost" type="button" data-act="fill" style="margin:10px 0">Fill with sample data</button>
+  <h3 style="margin:10px 0 6px">Driver and family contacts</h3><div class="formg">${t('name','Full name as on NID','',1)}${t('phone','Driver mobile','01XXXXXXXXX')}${t('spouse','Wife or husband mobile','01XXXXXXXXX')}${t('father','Father mobile','01XXXXXXXXX')}${t('nid','Driver NID number','10, 13 or 17 digits')}</div>
+  <h3 style="margin:14px 0 6px">Driving licence</h3><div class="formg">${t('licNo','Licence number')}${t('licNid','NID printed on licence')}${dt('licExp','Licence expiry')}</div>
+  <h3 style="margin:14px 0 6px">Car and owner</h3><div class="formg"><div class="opt"><label for="f_city">City</label><select id="f_city" data-f="city">${Object.keys(CITIES).map(k=>`<option value="${k}" ${F.city===k?'selected':''}>${CITIES[k].n}</option>`).join('')}</select></div>${t('plate','Number plate','Dhaka Metro-Ga 11-1234')}${t('model','Car model and year')}${t('regNo','Registration paper number')}${dt('regExp','Registration expiry')}${dt('fitExp','Fitness certificate expiry')}${t('ownerName','Car owner name')}${t('ownerNid','Car owner NID')}</div>
+  <label class="chk" style="margin-top:8px"><input type="checkbox" data-f="consent" ${F.consent?'checked':''}> Owner is someone else and signed a consent letter</label>
+  <h3 style="margin:14px 0 6px">Documents (demo uploads)</h3>${DOCS.map(d=>`<label class="chk"><input type="checkbox" data-doc="${d[0]}" ${F.docs&&F.docs[d[0]]?'checked':''}> ${d[1]}</label>`).join('')}
+  <button class="btn btn-primary" type="button" data-act="submit" style="margin-top:14px">Submit for verification</button>`;
+}
+function checksHTML(c){return c.map(x=>`<div class="chk"><b style="color:${x.ok?'var(--accent)':'var(--bad)'}">${x.ok?'&#10003;':'&#10007;'}</b><span>${esc(x.t)}</span></div>`).join('')}
+function crossHTML(f){const m=(a,b)=>a&&a===b?'<span class="badge ok">match</span>':'<span class="badge bad">differs</span>';
+  return `<div class="tw"><table style="min-width:320px"><tr><th>Cross-match</th><th>NID</th><th>Result</th></tr><tr><td>Driver</td><td class="mono">${maskN(f.nid)}</td><td></td></tr><tr><td>Driving licence</td><td class="mono">${maskN(f.licNid)}</td><td>${m(f.nid,f.licNid)}</td></tr><tr><td>Car owner</td><td class="mono">${maskN(f.ownerNid)}</td><td>${f.ownerNid===f.nid?m(f.nid,f.ownerNid):f.consent?'<span class="badge warn">consent letter</span>':'<span class="badge bad">differs</span>'}</td></tr></table></div>`}
+const APPST={pending:['Waiting for manager review','warn'],approved:['Approved','ok'],rejected:['Failed automatic checks','bad'],declined:['Declined by manager','bad']};
+function drvApp(){
+  const a=DRV.res||DB.apps.find(x=>x.mine);
+  if(!a)return '<h2>My application</h2><p class="sub">You have not submitted an application yet. Open Register as a driver to start.</p>';
+  const s=APPST[a.status];
+  return `<h2>My application</h2><p class="sub">${esc(a.f.name)} · ${esc(a.f.plate)}</p><p style="margin:10px 0"><span class="badge ${s[1]}">${s[0]}</span></p>${a.reason?`<div class="warn">${esc(a.reason)}</div>`:''}${crossHTML(a.f)}<h3 style="margin:12px 0 4px">Verification results</h3>${checksHTML(a.checks)}
+  ${a.status==='rejected'?'<button class="btn btn-ghost" type="button" data-act="edit" style="margin-top:10px">Correct and resubmit</button>':''}${a.status==='pending'?'<p class="note">A software manager reviews every application. Open the Admin panel tab, then Applications, to approve this one.</p>':''}`;
+}
+function donclick(e){
+  const b=e.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.act==='online'){const d=DB.drivers.find(x=>x.id===DRV.id);d.online=!d.online;drender()}
+  if(b.dataset.act==='fill'){Object.assign(F,sample());drender();toast('Sample data filled in. Change the licence NID to see a failed check.')}
+  if(b.dataset.act==='edit'){DRV.sub='reg';drender()}
+  if(b.dataset.act==='submit'){
+    const f=JSON.parse(JSON.stringify(F)),checks=verify(f),ok=checks.every(x=>x.ok);
+    DB.apps.forEach(x=>{if(x.mine)delete x.mine});
+    const a={id:'A'+(DB.apps.length+1),f,checks,status:ok?'pending':'rejected',at:Date.now(),mine:true,reason:ok?'':'Fix the failed checks below and submit again.'};
+    DB.apps.unshift(a);DRV.res=a;DRV.sub='app';drender();toast(ok?'Submitted. Waiting for manager review.':'Some checks failed');
+  }
+}
+function seedApps(){
+  const good=Object.assign(sample(),{name:'Nurul Amin',phone:'01715220011',spouse:'01815220022',father:'01915220033',nid:'1986332211009',licNid:'1986332211009',ownerNid:'1986332211009',ownerName:'Nurul Amin',plate:'Dhaka Metro-Ga 14-3021',regNo:'REG-48831'});
+  const bad=Object.assign(sample(),{name:'Sumon Mia',phone:'01714001122',spouse:'01814002233',father:'01914003344',nid:'1988765432109',licNid:'1988765432100',ownerNid:'1975111122223',plate:'Dhaka Metro-Cha 12-4455',regNo:'REG-66012'});
+  [[good,'pending'],[bad,'rejected']].forEach(([f,s],i)=>{const checks=verify(f);DB.apps.push({id:'A'+(i+1),f,checks,status:checks.every(x=>x.ok)?s:'rejected',at:Date.now()-(i+1)*36e5,reason:''})});
+}
+
+/* ---------- Admin panel ---------- */
+const ADM={sub:'over',user:'M1',otp:{},q:'',open:null,reveal:new Set(),cf:'all',liveMap:null,liveId:null,detailMap:null};
+const SUBS=[['over','Overview'],['live','Live trips'],['hist','Trip history'],['comp','Complaints'],['apps','Applications'],['price','Pricing and commission'],['mgr','Managers and security']];
+const MGR_ONLY=new Set(['hist','price','mgr']);
+const fmt=t=>new Date(t).toLocaleString('en-GB',{timeZone:'Asia/Dhaka',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const me=()=>DB.managers.find(m=>m.id===ADM.user)||DB.managers[0];
+const isMgr=()=>me().role==='manager';
+function audit(action,detail){DB.audit.unshift({at:Date.now(),user:me().name,action,detail})}
+const lock=(t,sub)=>`<div class="card lock"><h3>${t}</h3><p class="sub">${sub}</p></div>`;
+function money(){
+  const T=DB.trips,c=T.filter(t=>t.status==='completed'),x=T.filter(t=>t.status==='cancelled');
+  const fares=c.reduce((s,t)=>s+t.fare.sub,0),rf=c.reduce((s,t)=>s+t.fare.riderFee,0),dc=c.reduce((s,t)=>s+t.fare.driverComm,0);
+  const cf=x.reduce((s,t)=>s+t.cancelFee,0),cfp=Math.round(cf*SET.driverPct/100),pen=T.reduce((s,t)=>s+t.penalties*SET.penalty,0);
+  return{c,x,fares,rf,dc,cf,cfp,pen,platform:rf+dc+cfp+pen};
+}
+function pOver(){
+  const m=money(),live=DB.trips.filter(t=>t.status==='live').length,oc=DB.complaints.filter(c=>c.status!=='resolved').length,pa=DB.apps.filter(a=>a.status==='pending').length;
+  const byCity=Object.keys(CITIES).map(k=>{const t=m.c.filter(x=>x.city===k);return[CITIES[k].n,t.length,t.reduce((s,x)=>s+x.fare.platform,0)]}).filter(r=>r[1]);
+  return `<div class="two"><div class="card"><h3>Today at a glance</h3><p class="sub">Sample data plus anything you do in the demo</p><div class="kpis"><div class="kpi"><small>Completed trips</small><b>${m.c.length}</b></div><div class="kpi"><small>Live trips</small><b>${live}</b></div><div class="kpi"><small>Open complaints</small><b>${oc}</b></div><div class="kpi"><small>Applications waiting</small><b>${pa}</b></div></div>
+  <h3 style="margin-top:6px">Trips by city</h3><div class="tw"><table style="min-width:260px"><tr><th>City</th><th>Trips</th><th>Platform earned</th></tr>${byCity.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${tk(r[2])}</td></tr>`).join('')}</table></div></div>
+  <div class="card"><h3>Money</h3><p class="sub">Rider service fee ${SET.riderPct}% and driver commission ${SET.driverPct}%</p><dl class="fare" style="margin:0"><div><dt>Fares before fees</dt><dd>${tk(m.fares)}</dd></div><div><dt>Rider service fees</dt><dd>${tk(m.rf)}</dd></div><div><dt>Driver commission</dt><dd>${tk(m.dc)}</dd></div><div><dt>Cancellation fees (${m.x.length} cancelled)</dt><dd>${tk(m.cf)}</dd></div><div><dt>Platform share of cancellation fees</dt><dd>${tk(m.cfp)}</dd></div><div><dt>Driver cancel penalties</dt><dd>${tk(m.pen)}</dd></div><div class="total"><dt>Platform revenue</dt><dd>${tk(m.platform)}</dd></div></dl></div></div>`;
+}
+function pLive(){
+  const l=DB.trips.filter(t=>t.status==='live');
+  if(!l.length)return `<div class="card"><h3>No live trips</h3><p class="sub">Request a ride in the Rider app tab. It appears here with its planned route, the driver's actual route and any alerts.</p></div>`;
+  const t=l[0];return `<div class="two"><div class="card"><h3>${t.id} · ${CITIES[t.city].n}</h3><p class="sub">${esc(t.from.label)} to ${esc(t.to.label)}</p><div class="minimap" id="lmap"></div><p><span class="badge ${t.driverApp?'ok':'warn'}" id="ltrk">Tracking: ${t.tracking}</span></p><p class="note">Blue line is the planned route. Dashed red line is the road actually driven, drawn once the car leaves the plan.</p></div>
+  <div class="card"><h3>People</h3><p class="sub">Rider ${esc(t.rider.name)}, ${maskP(t.rider.phone)}<br>Driver ${esc(t.driver.name)}, ${esc(t.driver.plate)}</p><h3>Alerts</h3><div id="lal">${liveAlerts(t)}</div></div></div>`;
+}
+const liveAlerts=t=>t.alerts.length?t.alerts.map(a=>`<div class="alert bad"><div><b>${a.k==='dev'?'Route deviation':a.k==='stop'?'Unexpected stop':a.k==='off'?'Driver app turned off':'Rider emergency'}</b>${esc(a.txt)}<br><small>${fmt(a.at)}</small></div></div>`).join(''):'<p class="note">No alerts on this trip.</p>';
+function afterLive(){
+  const l=DB.trips.filter(t=>t.status==='live')[0];if(!l){ADM.liveMap=null;ADM.liveId=null;return}
+  const host=$('#lmap');if(!host)return;ADM.liveMap=createMap(host,{label:'Live trip route'});const m=ADM.liveMap;ADM.liveId=l.id;
+  m.setCity(l.city);m.route(l.route.pts);m.pins(l.from,l.to);m.fit([l.from,l.to,...l.route.pts],40,'instant');
+}
+function tickLive(){
+  if(APP.tab!=='admin'||ADM.sub!=='live')return;const l=DB.trips.filter(t=>t.status==='live')[0];
+  if((l&&l.id!==ADM.liveId)||(!l&&ADM.liveId)){ADM.liveId=null;drawAdmin();return}
+  if(!l||!ADM.liveMap)return;const m=ADM.liveMap;
+  if(TM&&R.T===l&&R.st==='trip'){m.showCar(true);m.carAt(TM.x,TM.y,0);m.actual(l.actual.some(p=>p.src)&&l.events.some(e=>e.k==='dev')?l.actual:null)}
+  l.events.forEach(e=>{if(!e._m){e._m=1;m.marker(e.x,e.y,e.k==='dev'?'!':e.k==='stop'?'S':e.k==='off'?'X':'SOS',e.k==='off'?'var(--warn)':undefined)}});
+  const a=$('#lal');if(a&&a.dataset.n!==String(l.alerts.length)){a.innerHTML=liveAlerts(l);a.dataset.n=l.alerts.length}
+  const k=$('#ltrk');if(k){k.textContent='Tracking: '+l.tracking;k.className='badge '+(l.driverApp?'ok':'warn')}
+}
+function tripMatches(t,q){
+  const toks=q.toLowerCase().split(/\s+/).filter(Boolean);if(!toks.length)return true;
+  const dig=s=>String(s).replace(/\D/g,''),hay=[t.id,t.rider.name,t.driver.name,t.driver.plate,CITIES[t.city].n,SVC[t.svc].n,t.from.label,t.to.label].join(' ').toLowerCase(),ph=[dig(t.rider.phone),dig(t.driver.phone)];
+  return toks.every(k=>hay.includes(k)||(dig(k)&&ph.some(p=>p.includes(dig(k)))));
+}
+function pHist(){
+  if(!isMgr())return lock('Trip history is for software managers only',`You are signed in as ${esc(me().name)} (support). Ask a manager to look up trips.`);
+  if(!ADM.otp[me().id])return `<div class="card" style="max-width:440px"><h3>Verify it is you</h3><p class="sub">Trip history holds personal data. Enter the 6-digit code sent to ${maskP(me().phone)}. Demo code: <b class="mono">482913</b></p><div class="srch"><input id="otp" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code"><button class="sbtn pri" type="button" data-act="otp">Verify</button></div></div>`;
+  if(ADM.open)return histDetail(DB.trips.find(t=>t.id===ADM.open));
+  const l=DB.trips.filter(t=>tripMatches(t,ADM.q));
+  return `<div class="card"><h3>Trip history</h3><p class="sub">Search by rider or driver name, mobile number, car number, trip number or city. Every search is written to the audit log.</p>
+  <form class="srch" id="hsf"><input id="hq" type="search" placeholder="Name, mobile, car number, trip number" value="${esc(ADM.q)}" aria-label="Search trips"><button class="sbtn pri" type="submit">Search</button></form>
+  <p class="note" style="margin:0 0 8px">${l.length} trip${l.length===1?'':'s'}</p><div class="list">${l.map(t=>{const r=ADM.reveal.has(t.id);return `<div class="item"><div class="h"><b>${t.id} · ${esc(t.from.label)} to ${esc(t.to.label)}</b><span class="badge ${t.status==='completed'?'ok':t.status==='live'?'warn':'bad'}">${t.status}</span></div><small>${fmt(t.at)} · ${CITIES[t.city].n} · ${SVC[t.svc].n} ${esc(t.vehN)}${t.events.length?` · <b style="color:var(--bad)">${t.events.length} alert${t.events.length>1?'s':''}</b>`:''}</small><br><small>Rider ${esc(t.rider.name)} ${r?t.rider.phone:maskP(t.rider.phone)} · Driver ${esc(t.driver.name)} ${r?t.driver.phone:maskP(t.driver.phone)} · ${esc(t.driver.plate)}</small>
+  <div class="acts"><button class="sbtn pri" type="button" data-act="open" data-id="${t.id}">Route and details</button><button class="sbtn" type="button" data-act="reveal" data-id="${t.id}">${r?'Hide numbers':'Show numbers'}</button></div></div>`}).join('')||'<p class="note">No trips match.</p>'}</div></div>`;
+}
+function histDetail(t){
+  if(!t){ADM.open=null;return pHist()}
+  const f=t.fare,evs=t.events.map(e=>`<div class="alert bad"><div><b>${e.k==='dev'?'Route deviation':e.k==='stop'?'Stoppage with no traffic':e.k==='off'?'Driver app turned off':e.k==='sos'?'Rider emergency':'Driver cancelled'}</b>${esc(e.txt)}<br><small>${fmt(e.at)}</small></div></div>`).join('')||'<p class="note">No alerts. The car followed the planned route.</p>';
+  const cs=DB.complaints.filter(c=>c.tripId===t.id);
+  return `<button class="sbtn" type="button" data-act="close" style="margin-bottom:10px">Back to results</button><div class="two"><div class="card"><h3>${t.id} · ${CITIES[t.city].n}</h3><p class="sub">${esc(t.from.label)} to ${esc(t.to.label)} · ${t.route.km.toFixed(1)} km · ${t.route.min} min</p><div class="minimap" id="dmap" style="height:260px"></div><p class="note">Blue is the planned route. Dashed red is the road driven where it differs. Red circles mark alerts (S stop, ! route change, X app off).</p><h3>Tracking</h3><p class="sub">Source: ${t.tracking}${t.driverApp?'':'. The driver app was off, so the rider phone recorded the route.'}</p>${evs}</div>
+  <div class="card"><h3>People and car</h3><p class="sub">Rider ${esc(t.rider.name)} · ${esc(ADM.reveal.has(t.id)?t.rider.phone:maskP(t.rider.phone))}<br>Driver ${esc(t.driver.name)} · ${esc(ADM.reveal.has(t.id)?t.driver.phone:maskP(t.driver.phone))}<br>${esc(t.driver.car)} · ${esc(t.driver.plate)}<br>Driver NID ${maskN(t.driver.nid)} · rating given ${t.rating||'none'}</p>
+  <h3>Fare and split</h3><dl class="fare" style="margin:6px 0 10px">${f.lines.map(l=>`<div><dt>${l[0]}</dt><dd>${tk(l[1])}</dd></div>`).join('')}<div><dt>Rider service fee (${SET.riderPct}%)</dt><dd>${tk(f.riderFee)}</dd></div><div class="total"><dt>Rider paid</dt><dd>${tk(f.total)}</dd></div><div><dt>Driver commission (${SET.driverPct}%)</dt><dd>${tk(f.driverComm)}</dd></div><div><dt>Driver earns</dt><dd>${tk(f.driverEarn)}</dd></div><div><dt>Platform revenue</dt><dd>${tk(f.platform)}</dd></div>${t.cancelFee?`<div><dt>Cancellation fee charged</dt><dd>${tk(t.cancelFee)}</dd></div>`:''}</dl>
+  <h3>Complaints</h3>${cs.map(c=>`<div class="item"><b>${esc(c.cat)}</b> <span class="badge ${c.status==='resolved'?'ok':'warn'}">${c.status}</span><br><small>${esc(c.text)}</small></div>`).join('')||'<p class="note">None on this trip.</p>'}</div></div>`;
+}
+function afterHist(){
+  const t=ADM.open&&DB.trips.find(x=>x.id===ADM.open),h=$('#dmap');if(!t||!h)return;
+  const m=createMap(h,{label:'Trip route'});m.setCity(t.city);m.route(t.route.pts);
+  if(t.events.some(e=>e.k==='dev'))m.actual(t.actual);m.pins(t.from,t.to);t.events.forEach(e=>{if(e.x!=null)m.marker(e.x,e.y,e.k==='dev'?'!':e.k==='stop'?'S':e.k==='off'?'X':'SOS',e.k==='off'?'var(--warn)':undefined)});
+  m.fit([t.from,t.to,...t.route.pts,...t.actual],35,'instant');
+}
+function pComp(){
+  const l=DB.complaints.filter(c=>ADM.cf==='all'||c.status===ADM.cf);
+  return `<div class="card"><h3>Complaints</h3><p class="sub">Car condition, driver behaviour, safety and billing reports from riders</p><div class="subtabs">${['all','open','investigating','resolved'].map(s=>`<button type="button" data-act="cf" data-v="${s}" aria-pressed="${ADM.cf===s}">${s[0].toUpperCase()+s.slice(1)}</button>`).join('')}</div>
+  <div class="list">${l.map(c=>`<div class="item"><div class="h"><b>${esc(c.cat)} · ${c.tripId}</b><span class="badge ${c.status==='resolved'?'ok':c.status==='open'?'bad':'warn'}">${c.status}</span></div><p style="margin:4px 0">${esc(c.text)}</p><small>${fmt(c.at)} · ${CITIES[c.city].n} · Rider ${esc(c.rider)} · Driver ${esc(c.driver)} ${esc(c.plate)}</small>
+  <div class="acts">${c.status==='open'?`<button class="sbtn pri" type="button" data-act="cst" data-id="${c.id}" data-v="investigating">Start investigating</button>`:''}${c.status!=='resolved'?`<button class="sbtn" type="button" data-act="cst" data-id="${c.id}" data-v="resolved">Mark resolved</button>`:''}${c.driverId!=='-'?`<button class="sbtn bad" type="button" data-act="susp" data-id="${c.driverId}">Suspend driver</button>`:''}${c.tripId!=='-'?`<button class="sbtn" type="button" data-act="trip" data-id="${c.tripId}">Open trip route</button>`:''}</div></div>`).join('')||'<p class="note">Nothing here.</p>'}</div></div>`;
+}
+function pApps(){
+  const mg=isMgr();
+  return `<div class="card"><h3>Driver applications</h3><p class="sub">Each application is checked automatically first: three different mobile numbers, NID cross-match with the licence and the car owner, papers and expiry dates. A software manager makes the final decision.</p><div class="list">${DB.apps.map(a=>{const s=APPST[a.status],ok=a.checks.filter(x=>x.ok).length;
+  return `<div class="item"><div class="h"><b>${esc(a.f.name)} · ${esc(a.f.plate)}</b><span class="badge ${s[1]}">${s[0]}</span></div><small>${CITIES[a.f.city].n} · ${fmt(a.at)} · driver ${maskP(a.f.phone)}, spouse ${maskP(a.f.spouse)}, father ${maskP(a.f.father)}</small>${crossHTML(a.f)}
+  <details><summary style="cursor:pointer;font-weight:600;min-height:34px">Verification results (${ok} of ${a.checks.length} passed)</summary>${checksHTML(a.checks)}</details>
+  ${a.status==='pending'?`<div class="acts"><button class="sbtn pri" type="button" data-act="aok" data-id="${a.id}" ${mg?'':'disabled'}>Approve driver</button><button class="sbtn bad" type="button" data-act="ano" data-id="${a.id}" ${mg?'':'disabled'}>Decline</button></div>${mg?'':'<small>Only software managers can decide.</small>'}`:''}</div>`}).join('')||'<p class="note">No applications.</p>'}</div></div>`;
+}
+function pPrice(){
+  if(!isMgr())return lock('Pricing and commission are for software managers only','Ask a manager to change prices or commission.');
+  const fields=[['riderPct','Rider service fee (% added to fare)'],['driverPct','Driver commission (% taken from fare)'],['cancelFee','Rider cancellation fee (Tk)'],['graceMin','Free cancellation (minutes after driver accepts)'],['schedPct','Booked services: cancel fee (% of fare)'],['penalty','Driver cancellation penalty (Tk)'],['stopMin','Unexpected stop alert after (minutes)'],['devM','Route deviation alert after (metres)']];
+  const cols=[['base','Base'],['km','Per km'],['min','Per min'],['mn','Minimum'],['hr','Per hour']];
+  return `<div class="two"><div class="card"><h3>Commission, cancellation and alerts</h3><p class="sub">Changes apply to the next fare you quote. Saved in this browser.</p><div class="grid2">${fields.map(f=>`<label class="num">${f[1]}<input type="number" min="0" step="any" data-set="${f[0]}" value="${SET[f[0]]}"></label>`).join('')}</div>
+  <h3 style="margin-top:16px">Map and traffic refresh</h3><p class="sub">Every 60 minutes. Last refresh ${hh(HOUR)}, next ${hh((HOUR+1)%24)}. This demo uses a typical Dhaka-style daily traffic curve. A live service (Google Maps, HERE, Mapbox) would feed real speeds.</p>
+  <h3>City rate multiplier</h3><div class="grid2">${Object.keys(CITIES).map(k=>`<label class="num">${CITIES[k].n}<input type="number" min="0.3" step="0.05" data-mult="${k}" value="${CITIES[k].mult}"></label>`).join('')}</div></div>
+  <div class="card"><h3>Rates in taka by service</h3><p class="sub">Starting values for the demo, not official fares. Set them to your market.</p><div class="tw"><table><tr><th>Vehicle</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr>${Object.keys(SVC).map(k=>`<tr class="grp"><td colspan="6">${SVC[k].n}</td></tr>`+SVC[k].veh.map(v=>`<tr><td>${v.n}</td>${cols.map(c=>`<td>${v[c[0]]===undefined?'&mdash;':`<input type="number" min="0" step="any" data-veh="${k}|${v.id}|${c[0]}" value="${v[c[0]]}" aria-label="${v.n} ${c[1]}">`}</td>`).join('')}</tr>`).join('')).join('')}</table></div></div></div>`;
+}
+const SEC=[['Accounts and access','One-time password login for riders and drivers. Two-step code for managers. Role-based access so support staff cannot see trip history, pricing or manager settings. Sessions expire. Every search and reveal is written to an audit log.'],
+ ['Data protection','HTTPS everywhere with HSTS. NID, licence and registration images in private encrypted storage, opened only through short-lived signed links. NIDs and mobile numbers masked on screen. Encryption at rest. A written retention rule for location history.'],
+ ['App and website hardening','Input validation and parameterised queries. Rate limits, bot protection and a web application firewall. CSRF and CORS rules. Secrets in a vault, never in the app. Dependency scanning. DDoS protection at the edge.'],
+ ['Mobile app protection','App attestation, certificate pinning, root and jailbreak detection, and code obfuscation. Tokens kept in the device keystore. Fake GPS detection for drivers.'],
+ ['Operations','Daily encrypted backups with tested restores. Monitoring and alerts. Independent penetration test before launch. An incident response plan. Check Bangladesh data protection and ICT rules with a local lawyer.'],
+ ['Trip safety','Trip PIN, plate and driver photo shown before pickup. Route deviation and unexpected-stop alerts. Route recorded from the rider phone if the driver app goes off. Emergency button. Calls through masked numbers.']];
+function pMgr(){
+  if(!isMgr())return lock('Managers and security are for software managers only','Ask a manager to change who has access.');
+  const nm=DB.managers.filter(m=>m.role==='manager').length;
+  return `<div class="two"><div class="card"><h3>Software managers</h3><p class="sub">Only managers can search trip history and change prices. You can have one or more.</p><div class="list">${DB.managers.map(m=>`<div class="item"><div class="h"><b>${esc(m.name)}</b><span class="badge ${m.role==='manager'?'ok':''}">${m.role==='manager'?'Manager':'Support'}</span></div><small>${maskP(m.phone)}</small><div class="acts"><button class="sbtn" type="button" data-act="role" data-id="${m.id}">${m.role==='manager'?'Make support':'Make manager'}</button><button class="sbtn bad" type="button" data-act="rmmgr" data-id="${m.id}">Remove</button></div></div>`).join('')}</div>
+  <h3 style="margin-top:14px">Add a person</h3><div class="grid2"><label class="num">Name<input id="mn" autocomplete="off"></label><label class="num">Mobile<input id="mp" inputmode="numeric" placeholder="01XXXXXXXXX" autocomplete="off"></label></div><button class="sbtn pri" type="button" data-act="addmgr" style="margin-top:8px">Add as manager</button>${nm<2?'<p class="note">There is only one manager. Keep at least one.</p>':''}</div>
+  <div class="card"><h3>Audit log</h3><p class="sub">Who looked at what</p><div class="logt">${DB.audit.slice(0,10).map(a=>`<div><span>${esc(a.user)}: ${esc(a.action)}${a.detail?' '+esc(a.detail):''}</span><small>${fmt(a.at)}</small></div>`).join('')||'<p class="note">Nothing yet. Search trip history to see entries.</p>'}</div></div></div>
+  <div class="two" style="margin-top:14px"><div class="card"><h3>Security measures</h3><p class="sub">What to build and switch on before launch. This demo shows the access rules, masking, 2-step check and audit log.</p>${SEC.map(s=>`<details style="margin-bottom:6px"><summary style="cursor:pointer;font-weight:700;min-height:34px">${s[0]}</summary><p class="note" style="margin:0 0 8px">${s[1]}</p></details>`).join('')}</div>
+  <div class="card"><h3>Where it runs</h3><p class="sub">One system, three ways to reach it</p><div class="plat"><span>Web (this demo)</span><span>Android, Google Play</span><span>iPhone, App Store</span></div><p class="note">Android and iPhone versions are the same rider and driver apps packaged for each store. They need a Google Play Console account and an Apple Developer account, store review, and a backend with real maps, payments (bKash, Nagad, cards) and SMS.</p></div></div>`;
+}
+function drawAdmin(){
+  const m=me(),pages={over:pOver,live:pLive,hist:pHist,comp:pComp,apps:pApps,price:pPrice,mgr:pMgr};
+  $('#vA').innerHTML=`<div class="page"><div class="card" style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between"><div><h3>Admin panel</h3><p class="sub" style="margin:0">Signed in as <b>${esc(m.name)}</b> <span class="badge ${m.role==='manager'?'ok':'warn'}">${m.role==='manager'?'Software manager':'Support staff'}</span></p></div><div class="opt" style="min-width:220px"><label for="admUser">Switch user (demo)</label><select id="admUser">${DB.managers.map(x=>`<option value="${x.id}" ${x.id===m.id?'selected':''}>${esc(x.name)}, ${x.role==='manager'?'manager':'support'}</option>`).join('')}</select></div></div>
+  <div class="subtabs" id="asub">${SUBS.map(s=>`<button type="button" data-sub="${s[0]}" aria-pressed="${ADM.sub===s[0]}">${s[1]}</button>`).join('')}</div><div id="abody">${pages[ADM.sub]()}</div></div>`;
+  if(ADM.sub==='live')afterLive();if(ADM.sub==='hist')afterHist();
+}
+function adminEvents(){
+  const v=$('#vA');
+  v.addEventListener('click',e=>{
+    const sb=e.target.closest('[data-sub]');if(sb){ADM.sub=sb.dataset.sub;ADM.open=null;drawAdmin();return}
+    const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+    if(a==='otp'){if($('#otp').value==='482913'){ADM.otp[me().id]=true;audit('2-step check passed','');drawAdmin()}else toast('Wrong code. Use the demo code shown.')}
+    else if(a==='open'){ADM.open=id;audit('opened trip',id);drawAdmin()}
+    else if(a==='close'){ADM.open=null;drawAdmin()}
+    else if(a==='reveal'){ADM.reveal.has(id)?ADM.reveal.delete(id):(ADM.reveal.add(id),audit('revealed phone numbers',id));drawAdmin()}
+    else if(a==='cf'){ADM.cf=b.dataset.v;drawAdmin()}
+    else if(a==='cst'){const c=DB.complaints.find(x=>x.id===id);c.status=b.dataset.v;audit('complaint '+id,c.status);drawAdmin()}
+    else if(a==='susp'){const d=DB.drivers.find(x=>x.id===id);if(d){d.status='suspended';d.online=false;audit('suspended driver',d.name);toast(d.name+' suspended')}drawAdmin()}
+    else if(a==='trip'){if(isMgr()&&ADM.otp[me().id]){ADM.sub='hist';ADM.open=id;audit('opened trip',id)}else{ADM.sub='hist'}drawAdmin()}
+    else if(a==='aok'||a==='ano'){const ap=DB.apps.find(x=>x.id===id),f=ap.f;
+      if(a==='aok'){const d=newDriver(f.city,'ride',{name:f.name,phone:f.phone,spouse:f.spouse,father:f.father,nid:f.nid,licNid:f.licNid,ownerNid:f.ownerNid,licNo:f.licNo,car:f.model,plate:f.plate,regNo:f.regNo,regExp:f.regExp});ap.status='approved';audit('approved driver',d.name);toast(d.name+' is now an approved driver')}
+      else{ap.status='declined';ap.reason='A manager declined this application.';audit('declined application',f.name)}drawAdmin()}
+    else if(a==='role'){const m=DB.managers.find(x=>x.id===id);if(m.role==='manager'&&DB.managers.filter(x=>x.role==='manager').length<2)return toast('Keep at least one manager');m.role=m.role==='manager'?'support':'manager';audit('changed role',m.name+' to '+m.role);if(!isMgr()){ADM.sub='over'}drawAdmin()}
+    else if(a==='rmmgr'){const m=DB.managers.find(x=>x.id===id);if(m.role==='manager'&&DB.managers.filter(x=>x.role==='manager').length<2)return toast('Keep at least one manager');DB.managers=DB.managers.filter(x=>x.id!==id);audit('removed',m.name);if(ADM.user===id)ADM.user=DB.managers.find(x=>x.role==='manager').id;drawAdmin()}
+    else if(a==='addmgr'){const n=$('#mn').value.trim(),p=$('#mp').value.trim();if(!n||!PH.test(p))return toast('Enter a name and a valid mobile number');DB.managers.push({id:'M'+(DB.managers.length+5),name:n,phone:p,role:'manager'});audit('added manager',n);drawAdmin()}
+  });
+  v.addEventListener('submit',e=>{if(e.target.id==='hsf'){e.preventDefault();ADM.q=$('#hq').value;audit('searched trips',ADM.q?'"'+ADM.q+'"':'(all)');drawAdmin()}});
+  v.addEventListener('change',e=>{const t=e.target;
+    if(t.id==='admUser'){ADM.user=t.value;ADM.open=null;if(MGR_ONLY.has(ADM.sub)&&!isMgr()){}drawAdmin()}
+    else if(t.dataset.set){SET[t.dataset.set]=Math.max(0,+t.value||0);saveCfg();audit('changed setting',t.dataset.set+' = '+SET[t.dataset.set]);toast('Saved')}
+    else if(t.dataset.mult){CITIES[t.dataset.mult].mult=Math.max(.3,+t.value||1);saveCfg();audit('changed city rate',t.dataset.mult);toast('Saved')}
+    else if(t.dataset.veh){const [s,i,f]=t.dataset.veh.split('|');SVC[s].veh.find(x=>x.id===i)[f]=Math.max(0,+t.value||0);saveCfg();audit('changed price',i+' '+f);toast('Saved')}});
+}
+
+/* ---------- Boot ---------- */
+function showTab(t){
+  APP.tab=t;[['rider','R'],['driver','D'],['admin','A']].forEach(([k,l])=>{$('#v'+l).hidden=k!==t;$('#tab'+l).setAttribute('aria-pressed',k===t)});
+  if(t==='driver')drender();if(t==='admin')drawAdmin();
+}
+function boot(){
+  const st=document.createElement('style');st.textContent='main{display:flex;flex-direction:column}#vR,#vD{flex:1;min-height:0;overflow:auto}#vA{flex:1;min-height:0;overflow:auto}.stage{height:100%}.minimap svg{width:100%;height:100%}#map{display:block;width:100%;height:100%}.logt{display:grid;gap:4px;font-size:13px}.logt div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.logt small{color:var(--muted);white-space:nowrap}';document.head.appendChild(st);
+  seedDB();seedApps();
+  $('#view').innerHTML='<section id="vR"></section><section id="vD" hidden></section><section id="vA" hidden></section>';
+  $('#citySel').innerHTML=Object.keys(CITIES).map(k=>`<option value="${k}">${CITIES[k].n}</option>`).join('');
+  $('#hourSel').innerHTML=Array.from({length:24},(_,h)=>`<option value="${h}">${hh(h)}</option>`).join('');$('#hourSel').value=HOUR;
+  $('#citySel').addEventListener('change',e=>setCity(e.target.value));
+  $('#hourSel').addEventListener('change',e=>applyHour(+e.target.value,false));
+  $('#tabR').addEventListener('click',()=>showTab('rider'));$('#tabD').addEventListener('click',()=>showTab('driver'));$('#tabA').addEventListener('click',()=>showTab('admin'));
+  mountRider();mountDriver();adminEvents();updateChip();
+  let lastReal=HOUR;
+  setInterval(()=>{try{const h=+new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hour12:false,timeZone:'Asia/Dhaka'}).format(new Date())%24;if(h!==lastReal){lastReal=h;applyHour(h,true)}}catch(e){}},20000);
+  setInterval(tickLive,1000);
+  setInterval(()=>{if(APP.tab==='driver'&&DRV.sub==='home'){const b=$('#dbody');if(b&&!b.contains(document.activeElement))drender()}},1500);
+}
+boot();
+})();
+</script>
+</body></html>
